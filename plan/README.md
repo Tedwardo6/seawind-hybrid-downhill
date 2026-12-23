@@ -1,6 +1,6 @@
 # Build plan for the full game
 
-Order of work, with a test for each task. Written 2026-12-23 from `PROJECT.md`. Nothing listed here is built yet unless `STATUS.md` says so.
+Order of work, with a test for each task. Written 2026-12-23 from `PROJECT.md`. `STATUS.md` on the builder's branch says what is built. Tasks 1 to 6 have a first version, reviewed in [ride-review.md](../research/ride-review.md).
 
 | # | Task | Needs | File |
 |---|---|---|---|

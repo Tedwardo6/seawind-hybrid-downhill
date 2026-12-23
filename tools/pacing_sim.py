@@ -2,8 +2,9 @@
 
 Usage: python3 tools/pacing_sim.py [--players 400] [--minutes 600]
 
-The three BUILD values below are guesses until the ride benchmark
-(plan/01-ride-tasks.md, task 6) replaces them with measured ones.
+SPEED is measured (ride benchmark of 2026-12-23, commit be882f3). BASE_MEDIAN
+is a TARGET: that benchmark measured 3767, which is too far. SPREAD is rounded
+down from the measured 0.62, which mixes many designs. See research/ride-review.md.
 """
 import argparse
 import math
@@ -12,20 +13,20 @@ import statistics as st
 
 ZONES = ["Backyard", "Farm", "Forest", "Swamp", "Desert", "Savanna",
          "Tar Pits", "Glacier", "Ocean Trench", "Volcano"]
-ZONE_LEN = 1200
+ZONE_LEN = 2400  # 1.6 times BASE_MEDIAN; keep that ratio
 
-# From the benchmark once it exists.
-BASE_MEDIAN = 620      # studs, a new player with a random hybrid
-SPREAD = 0.42          # log spread between runs
-SPEED = 75             # studs per second
+# Ride inputs.
+BASE_MEDIAN = 1500     # studs, random hybrid with no upgrades (target)
+SPREAD = 0.55          # log spread between runs
+SPEED = 102            # studs per second (measured)
 
 # Tuning values the game would hold in Config.
-COIN_PER_STUD = 0.10
+COIN_PER_STUD = 0.03
 ZONE_COIN_BONUS = 0.20   # extra coin rate per zone reached in the run
 FIRST_ZONE_BONUS = 100   # times the zone number, once
 UPGRADE_GAIN = 1.055     # distance per upgrade level
 UPGRADE_COST = 60
-UPGRADE_GROWTH = 1.27
+UPGRADE_GROWTH = 1.30
 MAX_LEVEL = 60           # three upgrades of 20 levels
 
 RELAUNCH = 6             # seconds: crash, read the line, go again

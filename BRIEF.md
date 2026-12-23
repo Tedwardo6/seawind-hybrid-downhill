@@ -1,11 +1,11 @@
 # Brief for Ted: Hybrid Downhill
 
-**Draft, 2026-12-23. The ride results are missing until the benchmark has run.** Nothing here is approved.
+**Draft, 2026-12-23.** The first ride works, and its review found fixes to make. Nothing here is approved.
 
 ## What the research changed
 
 1. **Crash Down a Hill is now the game to beat.** It was made on 25 November and trackers have it between 28.8K and 49.5K at its peak. It already does "go down, crash, earn, go farther". Our difference has to be the animal you build.
-2. **Going farther needs permanent upgrades.** If no part is stronger than another, distance stops growing. In our rough model, half of players never get past the third zone. Hence three upgrades that work with every hybrid.
+2. **Going farther needs permanent upgrades.** If no part is stronger than another, distance stops growing. In our rough model, about 4 in 10 players never reach the sixth zone without them. Hence three upgrades that work with every hybrid.
 3. **Building games held players longer.** Two build-and-test games average 18.6 and 21.3 minutes. Two crash games average 12.6 and 15.1.
 4. **Each zone needs its own ground**, so a new animal is worth trying without being stronger.
 
@@ -17,14 +17,17 @@ Build, launch, crash, read one line about why, then go again or change one part.
 - **Day 7:** new zones, more animals, friends' flags to pass.
 - **Money:** 3 free slots, two more for coins, three more for 75 Robux. First purchase is a 49 Robux trail set. Nothing random is sold.
 
-## Ride results
+## Ride results, first version
 
 | Check | Result |
 |---|---|
-| Random hybrids tested | not run yet |
-| Exploded, stuck or flew forever | not run yet |
-| One part always wins? | not run yet |
+| Random hybrids tested | 300, with a simulated clumsy driver |
+| Exploded or flew forever | none |
+| Middle ride | 3,767 studs, 35 seconds. Too far, so we aim for about 15 seconds |
+| Does the animal matter? | **Not enough yet.** Only the body clearly changes distance |
 | Controls A or B | needs you, on a phone |
+
+[Full review and fixes](research/ride-review.md).
 
 ## The strongest reason not to build this
 
