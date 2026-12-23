@@ -1,6 +1,6 @@
 # Status
 
-**2026-12-23:** The whole loop plays in LAB (place 140508645952423, saved as version 42). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
+**2026-12-23:** The whole loop plays in LAB (place 140508645952423, saved as version 45). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
 
 ## Try it
 
@@ -25,6 +25,10 @@ Open LAB in Studio and press Play. Coins, unlocks, upgrades, the daily hill and 
 - 30 random animals dropped at once from 40 studs: none broke, none passed through the hill. One went over the side rail. 20 round animals roll freely until they meet a rock.
 - Midnight on the daily hill, by moving the date in Studio: a ride over midnight counts for the old day, and idle players are moved to the new hill.
 - Controller menus: always a chosen button. Checked by a test switch and arrow keys, not with a controller.
+- After the fourth review: the upgrade window stays open after a purchase, a controller stays on the button it was on, a player who reaches the Farm on the first ride gets its two parts after the second, and parts the editor cannot show can never be won.
+- Every button tapped ten times fast. This found one bug, now fixed: a double tap on DONE also switched the controls. A tap on the action button in the half second after a crash no longer opens the editor.
+- Two bots on one server for 31 minutes, 42 rides by one and at least 28 by the other, buying upgrades and swapping parts: no errors, no growth in objects or server memory. The planned 50 rides each did not fit in the time.
+- All 366 parts built and measured: none fails. The extra heads of cerberus and hydra have no weight and no effect.
 - 300 part swaps through the editor on the final code but for one size setting: none failed.
 - Cheats from a real client (teleport, hops, flying, broken numbers, five finishes, 50 relaunches, bad calls): no change to best score or coins.
 - 100 upgrade purchases at once never overspent.
@@ -43,9 +47,24 @@ Open LAB in Studio and press Play. Coins, unlocks, upgrades, the daily hill and 
 ## Weak spots
 
 - A model says a typical player finishes the hill in about 12 minutes, or 17 with the harder Forest.
-- On the normal hill the Forest is easier than the Farm. The harder one has about twice the hits, still under the 3 to 4 per 1,000 studs we aimed for. It was run and measured, but nobody has looked at it on screen.
+- On the normal hill the Forest is easier than the Farm. The harder one has about twice the hits, still under the 3 to 4 per 1,000 studs we aimed for. On screen its gates and lanes are easy to read.
 - Horns are the strongest part by some way, and Toughness the best upgrade by a lot.
 - Launch shows no gain before level 20, and Repair no proven gain at any level.
+
+- One lucky hybrid can beat the whole hill early: a bot finished on ride 10, after about 7 minutes with 5 upgrades, and then on the next four rides too. The other bot, with other parts and Toughness only, first finished on ride 24, after about 19 minutes.
+
+## First session, two bots
+
+Minutes, with 6 seconds added for each relaunch and 35 for each edit (guesses). Two players only, so a rough picture.
+
+| | Buys evenly | Toughness only |
+|---|---|---|
+| First new part | 0.4 | 0.5 |
+| First upgrade | 0.8 | 0.8 |
+| Farm | 2.6 | 7.9 |
+| First extra hit | 8.4 | 3.5 |
+| Forest | 7.0 | 9.7 |
+| End of the hill | 7.0 | 19.3 |
 
 ## For Ted to decide
 

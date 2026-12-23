@@ -33,6 +33,7 @@ function Meta.new(player, api)
 	local open
 	local function close() local was = open; if open then open.Visible = false; open = nil end; dim.Visible = false; if was then api.focus() end end
 	api.closeWindow = close
+	function api.inWindow(o) return not open or o:IsDescendantOf(open) end
 	function api.window() -- the first button in the open window, for a gamepad
 		if not open then return nil end
 		for _, n in ipairs({"Go", "Buy", "Close"}) do local b = open:FindFirstChild(n, true); if b then return b:FindFirstChild("Hit") end end
@@ -143,8 +144,9 @@ function Meta.new(player, api)
 	local passed, zoneNow = {}, 1
 	function api.onPhase(p)
 		if p == "ride" and phase ~= "ride" then table.clear(passed); zoneNow = 1 end
+		local moved = p ~= phase
 		phase = p
-		if p ~= "ready" then close() end
+		if moved and p ~= "ready" then close() end -- (a purchase repeats the phase: the window stays)
 		if p ~= "done" then reward.Visible = false end
 		Meta.refresh()
 	end

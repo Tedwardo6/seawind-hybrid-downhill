@@ -17,7 +17,7 @@ end
 -- one part from beyond the starters that everybody may use today
 function Daily.part(day)
 	local keys = {}
-	for slot, l in pairs(Stats.pool()) do for _, id in ipairs(l) do if Progress.animalZone(id) >= 2 then table.insert(keys, slot .. ":" .. id) end end end
+	for slot, l in pairs(Stats.pool()) do for _, id in ipairs(l) do if Progress.animalZone(id) >= 2 and Progress.usable(id, slot) then table.insert(keys, slot .. ":" .. id) end end end
 	table.sort(keys)
 	return keys[Random.new(Daily.seed(day)):NextInteger(1, #keys)]
 end

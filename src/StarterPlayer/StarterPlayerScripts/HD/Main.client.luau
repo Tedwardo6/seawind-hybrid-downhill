@@ -61,6 +61,11 @@ local newBest = K.label(hud, "NEW BEST!", {Name = "NewBest", Size = UDim2.fromOf
 local cheer = K.label(hud, "", {Name = "Cheer", Size = UDim2.fromOffset(300, 40), Position = UDim2.fromScale(0.5, 0.26), AnchorPoint = Vector2.new(0.5, 0.5), StrokeThickness = 4, TextColor3 = C.yellow, Visible = false})
 local cheerId = 0
 local again, change, launch, edit, action, toggle
+-- a second quick tap must not land on whatever just appeared under the finger
+local shade = K.new("ScreenGui", player.PlayerGui, {Name = "HDShade", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 50, Enabled = false})
+K.new("TextButton", shade, {Name = "Sheet", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1)})
+local shadeId, editorAt = 0, -9
+local function calm(t) shadeId += 1; local id = shadeId; shade.Enabled = true; task.delay(t, function() if id == shadeId then shade.Enabled = false end end) end
 
 -- state ----------------------------------------------------------------------------------------------------------------
 local views, me = {}, nil -- me = {rig, st, view}
@@ -80,8 +85,14 @@ end
 -- gamepad: there is always a chosen button in a menu, and none during a ride (A is the action button there)
 local UIS, GuiService = game:GetService("UserInputService"), game:GetService("GuiService")
 local function pad() return UIS.PreferredInput == Enum.PreferredInput.Gamepad or (RunService:IsStudio() and player:GetAttribute("HD_Pad") == true) end -- (HD_Pad: to test without a controller)
+local function onScreen(o) -- still there to press, in the menu that is open now
+	if not o or (api.inWindow and not editing and not api.inWindow(o)) then return false end
+	while o and o:IsA("GuiObject") do if not o.Visible then return false end o = o.Parent end
+	return o ~= nil and o:IsA("ScreenGui") and o.Enabled and (o.Name == "HDEditor") == editing
+end
 local function focus()
 	local want = nil
+	if pad() and phase ~= "ride" and phase ~= "wait" and onScreen(GuiService.SelectedObject) then return end
 	if pad() and phase ~= "ride" and phase ~= "wait" then
 		if editing then want = api.host and api.host.focus()
 		else want = api.window and api.window() or (phase == "ready" and launch.hit or again.hit) end
@@ -151,10 +162,11 @@ local function crashed(e)
 	end
 end
 again = K.button(hud, {name = "Again", text = "GO AGAIN", size = UDim2.fromOffset(230, 76), position = UDim2.new(0.5, 0, 1, -28), anchor = Vector2.new(0.5, 1), onClick = go})
-change = K.button(hud, {name = "Change", text = "CHANGE SOMETHING", color = C.blue, size = UDim2.fromOffset(210, 54), position = UDim2.new(0.5, 130, 1, -28), anchor = Vector2.new(0, 1), onClick = function() toRamp(); api.openEditor(gift and gift:match("^[^:]+") or Ride.BLAME[lastCause or ""]) end})
+change = K.button(hud, {name = "Change", text = "CHANGE SOMETHING", color = C.blue, size = UDim2.fromOffset(210, 54), position = UDim2.new(0.5, 130, 1, -28), anchor = Vector2.new(0, 1), onClick = function() if os.clock() - endAt < 0.5 then return end toRamp(); api.openEditor(gift and gift:match("^[^:]+") or Ride.BLAME[lastCause or ""]) end})
 launch = K.button(hud, {name = "Launch", text = "LAUNCH!", size = UDim2.fromOffset(260, 86), position = UDim2.new(0.5, 0, 1, -28), anchor = Vector2.new(0.5, 1), onClick = go})
 edit = K.button(hud, {name = "Edit", text = "EDIT", color = C.blue, size = UDim2.fromOffset(130, 58), position = UDim2.new(0.5, 146, 1, -28), anchor = Vector2.new(0, 1), onClick = function() api.openEditor(nil) end})
 toggle = K.button(hud, {name = "Controls", text = "CONTROLS: B", color = C.grey, plain = true, size = UDim2.fromOffset(122, 46), position = UDim2.new(1, -14, 1, -28), anchor = Vector2.new(1, 1), onClick = function(b)
+	if os.clock() - editorAt < 1.2 then return end -- (DONE was in the same place)
 	control = control == "A" and "B" or "A"; b.setText("CONTROLS: " .. control)
 end})
 action = K.button(hud, {name = "Action", text = "HOP", color = C.orange, size = UDim2.fromOffset(112, 112), radius = 56, textScale = 0.34, position = UDim2.new(1, -26, 1, -26), anchor = Vector2.new(1, 1)})
@@ -327,7 +339,7 @@ api.go, api.toRamp, api.call = go, toRamp, call
 function api.setDesign(d) return call:InvokeServer("design", d) end
 shared.HDRide = api
 task.spawn(function() local s = call:InvokeServer("hello"); if s and not state then state = s; setPhase(phase); if api.onState then api.onState(s) end end end)
-function api.setEditing(on) editing = on; corners(); api.cameraOff = on; hud.Visible = not on; camCF = nil; focus() end
+function api.setEditing(on) editing = on; editorAt = os.clock(); calm(0.4); corners(); api.cameraOff = on; hud.Visible = not on; camCF = nil; focus() end
 local host
 function api.openEditor(slot)
 	if editing or not state then return end

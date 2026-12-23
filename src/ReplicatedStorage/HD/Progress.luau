@@ -48,6 +48,11 @@ local function zones()
 	end
 	return zoneOf
 end
+-- can the editor show it? An animal whose parts exist but which isn't in Mason's list yet can't be won
+function P.usable(id, slot)
+	local Animals = require(game:GetService("ReplicatedStorage").BAA.Animals)
+	return Animals.byId[id] ~= nil and not Animals.isGeode(id) and Animals.hasSlot(id, slot) == true
+end
 function P.animalZone(id) return zones()[id] or 3 end
 function P.owns(data, id, slot)
 	return not Config.Features.Unlocks or P.animalZone(id) == 0 or data.parts[slot .. ":" .. id] == true
@@ -63,7 +68,7 @@ function P.gift(data, n, rng, z)
 		for slot, l in pairs(Stats.pool()) do
 			for _, id in ipairs(l) do
 				local az = P.animalZone(id)
-				if az > 0 and az <= data.zone and (az < data.zone or z >= az) and not data.parts[slot .. ":" .. id] then table.insert(az == data.zone and new or old, slot .. ":" .. id) end
+				if az > 0 and P.usable(id, slot) and az <= data.zone and (az < data.zone or z >= az) and not data.parts[slot .. ":" .. id] then table.insert(az == data.zone and new or old, slot .. ":" .. id) end
 			end
 		end
 		local from = (#new > 0 and (#old == 0 or rng:NextNumber() < 0.7)) and new or old
@@ -135,10 +140,12 @@ function P.settle(data, dist, length, rng)
 		data.zone = z; out.newZone = z; n = 2
 		if Config.Features.Coins then out.coins += Config.Economy.newZone * z end
 	end
-	if data.runs == 1 then n = 0 end -- the first gift comes after the second run
+	local gz = z
+	if data.runs == 1 then data.owed = out.newZone and n or nil; n = 0 -- the first gift comes after the second run, with any parts for a zone reached on the first
+	elseif data.owed then n = math.max(n, 1) + data.owed; data.owed = nil; gz = math.max(z, data.zone) end
 	if data.runs == 2 then n = math.max(n, 1) end
 	data.coins += out.coins
-	out.parts = P.gift(data, n, rng, z)
+	out.parts = P.gift(data, n, rng, gz)
 	data.step = math.max(data.step, math.min(data.runs, 2))
 	return out
 end
