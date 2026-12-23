@@ -1,5 +1,7 @@
 # Ride review, 2026-12-23
 
+**Replaced by [round two](ride-review-2.md).** Its 50% design target and its zone and coin values no longer apply.
+
 Reviewed `physics/toy` at commit `be882f3`: the code by reading it, the 300-ride table by recalculating it. **Nothing was run in Studio for this review.** "Likely" marks what the code suggests but only Studio can prove.
 
 The base is good: one ride function for player and test, hidden parts instead of rebuilding, server-measured distance, and honest notes on what wasn't done. The reported numbers match the raw table.

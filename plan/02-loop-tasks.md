@@ -51,19 +51,20 @@ No text walls. Each hint is one short line and closes itself when the player doe
 
 ## Task 11. Zones and unlocks
 
-- First playable: Backyard, Farm, Forest, 2,400 studs each, or 1.6 times the middle ride once that is measured again. Later zones are added one at a time.
+- First playable: Backyard, Farm, Forest, each a third of the 7,000-stud hill (about 2,330). That is 1.6 times the middle ride of a new player with two hits. Later zones are added one at a time.
 - **Each zone changes the ground, so different animals do well in it.** Backyard: grass and toys. Farm: bumps and fences that horns break. Forest: logs and gaps that long legs or wings clear. This is what makes a new part worth trying when no part is simply stronger.
 - Touching a zone for the first time unlocks its 8 animals, two parts straight away and one more on each later run that reaches it. The unlock shows after the run, never during it.
 - **Pass:** rerun the benchmark by zone. The best 10% of designs in one zone should share less than half their members with the best 10% in the next.
 
 ## Task 12. Coins and launch upgrades
 
-**Why upgrades are needed.** If no part is stronger than another, a player's distance stops growing. In our pacing model, with no permanent upgrades about 4 in 10 players never reach Savanna, the sixth zone, in 20 hours, and 7 in 10 never reach Tar Pits. See [the model](../tools/pacing_sim.py).
+**Why upgrades are needed.** If no part is stronger than another, a player's distance stops growing. An earlier ten-zone version of our pacing model, using a guessed ride, had about 4 in 10 players never reaching the sixth zone in 20 hours without them.
 
 - Three upgrades that belong to the player and work with **every** hybrid: **Launch power**, **Toughness** (survives more hits), **Stamina** (more use of the action button). Twenty levels each. Because they aren't tied to a hybrid, redesigning never costs progress.
 - Coins: 0.03 per stud, plus 20% for each zone reached in that run. First visit to a zone pays 100 times its number.
-- Work out from the benchmark how much of each upgrade gives about 5.5% distance.
+- Every 3 levels of Toughness add one hit. Hits decide distance, so this is the upgrade that matters most.
+- Before setting prices, run the bench at levels 0, 10 and 20 of each upgrade. Change or cut any that adds under 10% distance at level 20. Launch power is the likely one.
 - First upgrade costs 60. Each level bought, of any kind, raises the price by 30%.
 - A failed run still pays for the distance covered.
-- Model result with these values, half of players reach: Farm in 2 minutes, Forest in 9, Swamp in 23, Volcano in 3.6 hours of play. **This assumes a 1,500-stud middle ride, which is a target.** The first benchmark measured 3,767. See [the ride review](../research/ride-review.md), then put the new result in `BASE_MEDIAN` and run it again.
+- [Model](../tools/pacing_sim.py) result with these values, half of players reach: Farm in 3 minutes, the first extra hit in 9, Forest in 13 and the end of the hill in 26. The ride numbers are measured. Practice and the worth of Launch and Stamina are guesses. See [the second review](../research/ride-review-2.md).
 - **Pass:** a bot playing the real economy lands within 30% of the model at Farm, Forest and the end of Forest. No coins from a rejected run. Coins never go below zero under 100 quick purchase requests.
