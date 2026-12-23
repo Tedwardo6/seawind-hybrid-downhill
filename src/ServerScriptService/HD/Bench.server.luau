@@ -9,10 +9,11 @@ local SS = game:GetService("ServerStorage")
 local function run(job)
 	local Config, Path, Hill, Stats, Rig, Ride = require(HD.Config), require(HD.Path), require(HD.Hill), require(HD.Stats), require(HD.Rig), require(HD.Ride)
 	for sec, t in pairs(job.config or {}) do for k, v in pairs(t) do Config[sec][k] = v end end
+	if job.hard ~= nil then Config.Hill.hardForest = job.hard end
 	local path = Path.generate(Config.Hill, job.hillSeed)
 	local old = workspace:FindFirstChild("HDHill")
 	local hill = old
-	if not old or old:GetAttribute("Seed") ~= path.seed then if old then old:Destroy() end; hill = Hill.build(path, workspace) end
+	if not old or old:GetAttribute("Seed") ~= path.seed or (job.hard ~= nil and (old:GetAttribute("Hard") == true) ~= job.hard) or job.rebuild then if old then old:Destroy() end; hill = Hill.build(path, workspace); hill:SetAttribute("Hard", Config.Hill.hardForest) end
 	Ride.setHill(hill)
 	local out = SS:FindFirstChild("HD_Results") or Instance.new("Folder"); out.Name = "HD_Results"; out.Parent = SS
 	out:ClearAllChildren()
@@ -32,6 +33,10 @@ local function run(job)
 		m.Parent = holder
 		m.PrimaryPart:SetNetworkOwner(nil)
 		local st = Ride.new(m, path, S, {control = job.control or "B", off = q.off, launch = job.launch, tough = job.tough, stamina = job.stamina, hits = job.hits, shield = job.shield, repair = job.repair})
+		if job.start then -- begin part way down
+			st.start = Rig.startCFrame(path, S, q.off, job.start); Ride.hold(st); st.best = job.start; st.cleanFrom = job.start; st.markS = job.start
+			while path.gates[st.fence] and path.gates[st.fence].s < job.start do st.fence += 1 end
+		end
 		Ride.launch(st)
 		table.insert(live, {q = q, st = st, rng = Random.new(q.rs), rnd = 0, nextT = 0})
 	end

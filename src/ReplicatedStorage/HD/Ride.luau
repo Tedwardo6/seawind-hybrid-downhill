@@ -82,7 +82,7 @@ function Ride.passes(st, kind)
 	if kind == "log" then return S.legLen >= Config.Ride.legStep and not P.legs and st.root.CFrame.UpVector.Y > 0.3 end
 	return S.ball or (S.back == "shell" and not P.backAcc)
 end
-local CLEARS = {flap = {fence = true, log = true, bramble = true}, hop = {log = true, bramble = true}, ram = {fence = true, log = true, rock = true}, tuck = {bramble = true}}
+local CLEARS = {flap = {fence = true, log = true, bramble = true}, hop = {log = true, bramble = true}, ram = {fence = true, rock = true}, tuck = {bramble = true}}
 Ride.CLEARS = CLEARS
 local GATE_H = {fence = 8, log = 2, bramble = 2.4}
 local POP_ORDER = {

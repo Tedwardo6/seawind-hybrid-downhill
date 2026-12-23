@@ -57,7 +57,7 @@ function Path.generate(H, seed)
 	local cs = H.choiceFrom
 	while cs < s - 200 do
 		local at = cs
-		while gapNear(at, 170, 50) and at < s - 200 do at += 30 end
+		while gapNear(at, H.hardForest and at / s >= 2 / 3 and H.hardGap or 170, 50) and at < s - 200 do at += 30 end
 		-- each zone has its own mix, so a hybrid that breezes through one can struggle in the next
 		local z = math.clamp(math.floor(at / s * 3) + 1, 1, 3)
 		local lanes = table.clone(H.zoneLanes[z])
@@ -65,9 +65,13 @@ function Path.generate(H, seed)
 		local c = {s = at, lanes = {}}
 		for i, kind in ipairs(lanes) do table.insert(c.lanes, {kind = kind, off = (i - 2) * H.lane}); table.insert(self.gates, {kind = kind, s = at, off = (i - 2) * H.lane, half = H.lane / 2, choice = true}) end
 		table.insert(self.choices, c)
-		cs = math.max(cs + H.choiceEvery, at + 330)
+		local tight = H.hardForest and (at + H.hardEvery) / s >= 2 / 3
+		cs = tight and at + H.hardEvery or math.max(cs + H.choiceEvery, at + 330)
 	end
-	local function choiceNear(d) for _, c in ipairs(self.choices) do if d > c.s - 130 and d < c.s + 60 then return true end end return false end
+	local function choiceNear(d) for _, c in ipairs(self.choices) do
+		local tight = H.hardForest and c.s / s >= 2 / 3
+		if d > c.s - (tight and 75 or 130) and d < c.s + (tight and 40 or 60) then return true end
+	end return false end
 	-- obstacles
 	self.obstacles = {}
 	local d = H.firstObstacle
@@ -95,7 +99,7 @@ function Path.generate(H, seed)
 			table.insert(self.obstacles, o)
 			o.half = (kind == "rock" and 3 + o.k * 2.5) or (kind == "tree" and 1.8) or 12
 		end
-		d += (H.spacingStart + (H.spacingEnd - H.spacingStart) * t) * rng:NextNumber(0.75, 1.25)
+		d += (H.spacingStart + (H.spacingEnd - H.spacingStart) * t) * rng:NextNumber(0.75, 1.25) * (H.hardForest and t >= 2 / 3 and H.hardSpacing or 1)
 	end
 	for i, g in ipairs(self.gates) do g.id = i end
 	return self

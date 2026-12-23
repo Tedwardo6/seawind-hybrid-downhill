@@ -1,10 +1,12 @@
 # Status
 
-**2026-12-23:** The whole loop plays in LAB (place 140508645952423, saved as version 38). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
+**2026-12-23:** The whole loop plays in LAB (place 140508645952423, saved as version 42). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
 
 ## Try it
 
 Open LAB in Studio and press Play. Coins, unlocks, upgrades, the daily hill and the shop window are **on in Studio only**, through five Workspace attributes: `HD_Coins`, `HD_Unlocks`, `HD_Upgrades`, `HD_Daily`, `HD_Shop`. `Config.Features` is still false for all five, so outside Studio they are off until Ted says so. Remove an attribute to see the game without it.
+
+**A harder Forest:** stop Play, click Workspace, tick the attribute `HD_HardForest`, press Play. Untick it for the normal hill. It also applies to the daily hill. It starts at about 4,800 studs, so you need a long ride to see it.
 
 ## Works
 
@@ -40,18 +42,20 @@ Open LAB in Studio and press Play. Coins, unlocks, upgrades, the daily hill and 
 
 ## Weak spots
 
-- A model says a typical player finishes the hill in about 9 minutes.
+- A model says a typical player finishes the hill in about 12 minutes, or 17 with the harder Forest.
+- On the normal hill the Forest is easier than the Farm. The harder one has about twice the hits, still under the 3 to 4 per 1,000 studs we aimed for. It was run and measured, but nobody has looked at it on screen.
 - Horns are the strongest part by some way, and Toughness the best upgrade by a lot.
-- Launch and Repair barely show before level 10.
+- Launch shows no gain before level 20, and Repair no proven gain at any level.
 
 ## For Ted to decide
 
 1. Is it fun?
 2. Controls A (steer only) or B (steer and one button). B is the default.
-3. Which of the five features go on.
-4. Sounds for rolling and sliding. The slots are silent.
-5. Products and prices, whenever you want them.
-6. Server Authority (Roblox's own cheat protection) needs a place setting only you should change.
+3. Normal or harder Forest.
+4. Which of the five features go on.
+5. Sounds for rolling and sliding. The slots are silent.
+6. Products and prices, whenever you want them.
+7. Server Authority (Roblox's own cheat protection) needs a place setting only you should change.
 
 ## About `src/`
 

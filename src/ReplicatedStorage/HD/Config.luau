@@ -25,6 +25,7 @@ local C = {
 		straight = 260,
 		gapEvery = 800, gapFrom = 1100, gapTo = 6200, boostShare = 0.5, -- half the gaps have a boost strip; the others are longer and need speed or wings
 		zoneLanes = {{"fence", "log", "bramble"}, {"fence", "fence", "bramble"}, {"log", "log", "bramble"}}, -- Backyard, Farm, Forest
+		hardForest = false, hardEvery = 200, hardGap = 110, hardSpacing = 0.5, -- true: gate rows in the Forest stand this close to each other and to a gap, and trees and rocks this much closer. Ted tries both and picks (Studio: the Workspace attribute HD_HardForest)
 		choiceFrom = 480, choiceEvery = 400, lane = 24, -- three lanes: fences, logs, brambles
 		firstObstacle = 190, logEvery = 260, bumpClear = 130, spacingStart = 130, spacingEnd = 60,
 	},
@@ -57,5 +58,6 @@ local C = {
 }
 if game:GetService("RunService"):IsStudio() then
 	for k in pairs(C.Features) do local v = workspace:GetAttribute("HD_" .. k); if v ~= nil then C.Features[k] = v == true end end
+	if workspace:GetAttribute("HD_HardForest") ~= nil then C.Hill.hardForest = workspace:GetAttribute("HD_HardForest") == true end
 end
 return C

@@ -76,6 +76,28 @@ function R.paired(pairsOf, i)
 	for _, x in ipairs(d) do v += (x - m) ^ 2 end
 	return m / math.max(1e-6, (v / (#d - 1) / #d) ^ 0.5)
 end
+-- hits for every 1,000 studs ridden, by third of the hill
+function R.rate(rows, length, start)
+	local z, h, w = {0, 0, 0}, {0, 0, 0}, length / 3
+	for _, r in ipairs(rows) do
+		local d = tonumber(r[4])
+		for i = 1, 3 do z[i] += math.max(0, math.min(d, w * i) - math.max(start or 0, w * (i - 1))) end
+		for x in (r[18] or ""):gmatch("[^;]+") do local s = tonumber(x:match("^%-?[%d%.]+")); if s then h[math.clamp(s // w + 1, 1, 3)] += 1 end end
+	end
+	local o = {}; for i = 1, 3 do o[i] = z[i] > 0 and ("%.2f (%d hits)"):format(h[i] / z[i] * 1000, h[i]) or "-" end
+	return table.concat(o, ", ")
+end
+-- average change in distance against base, same animals and luck; each animal counts once
+function R.versus(base, rows)
+	local a, d = {}, {}
+	for _, r in ipairs(base) do a[r[1] .. "/" .. r[2]] = tonumber(r[4]) end
+	local by, mb, n = {}, 0, 0
+	for _, r in ipairs(rows) do local b = a[r[1] .. "/" .. r[2]]; if b then by[r[1]] = by[r[1]] or {}; table.insert(by[r[1]], tonumber(r[4]) - b); mb += b; n += 1 end end
+	for _, l in pairs(by) do local s = 0; for _, v in ipairs(l) do s += v end; table.insert(d, s / #l) end
+	local m, v = 0, 0; for _, x in ipairs(d) do m += x end; m /= #d; for _, x in ipairs(d) do v += (x - m) ^ 2 end
+	local se = (v / (#d - 1) / #d) ^ 0.5
+	return ("%+.0f studs, give or take %.0f (%+.0f%% of %.0f)"):format(m, 2 * se, 100 * m / (mb / n), mb / n)
+end
 -- animals that fit a gate against animals that don't, same luck: n of each, reps rides
 function R.fit(job, kinds, n)
 	local Stats, C = require(game.ReplicatedStorage.HD.Stats), require(game.ReplicatedStorage.HD.Config)
