@@ -1,6 +1,6 @@
 # Status
 
-**2026-12-23:** The whole loop plays in LAB (place 140508645952423, saved as version 35). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
+**2026-12-23:** The whole loop plays in LAB (place 140508645952423, saved as version 38). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
 
 ## Try it
 
@@ -19,6 +19,10 @@ Open LAB in Studio and press Play. Coins, unlocks, upgrades, the daily hill and 
 ## How it was tested
 
 - Two and eight real Studio clients at once: no errors, nothing left behind when one leaves mid-ride. The eight ran at about 14 frames a second because one PC ran them all, so this says nothing about speed on a phone.
+- After the third review: a player leaving during a slow load no longer risks an error, rides under 500 studs give no part, a daily score can never go down, UPGRADES shows after a crash when you can afford one. Each was tested.
+- 30 random animals dropped at once from 40 studs: none broke, none passed through the hill. One went over the side rail. 20 round animals roll freely until they meet a rock.
+- Midnight on the daily hill, by moving the date in Studio: a ride over midnight counts for the old day, and idle players are moved to the new hill.
+- Controller menus: always a chosen button. Checked by a test switch and arrow keys, not with a controller.
 - 300 part swaps through the editor on the final code but for one size setting: none failed.
 - Cheats from a real client (teleport, hops, flying, broken numbers, five finishes, 50 relaunches, bad calls): no change to best score or coins.
 - 100 upgrade purchases at once never overspent.
@@ -30,7 +34,7 @@ Open LAB in Studio and press Play. Coins, unlocks, upgrades, the daily hill and 
 
 ## Not tested
 
-- A real phone, a finger, a gamepad, sound by ear. Real data stores, real purchases, the analytics dashboard, a day change at midnight.
+- A real phone, a finger, a gamepad, sound by ear. Real data stores, real purchases, the analytics dashboard.
 - Network use: the Studio test showed zero, which can't be right.
 - **Whether it is fun. Ted decides.**
 

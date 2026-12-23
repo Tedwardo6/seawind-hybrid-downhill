@@ -5,7 +5,9 @@ local Path = require(script.Parent.Path)
 local Stats = require(script.Parent.Stats)
 local Progress = require(script.Parent.Progress)
 local Daily = {}
-function Daily.day(t) return math.floor((t or os.time()) / 86400) end
+local studio = game:GetService("RunService"):IsStudio()
+-- (in Studio the Workspace attribute HD_DayShift moves the date, to test midnight)
+function Daily.day(t) return math.floor((t or os.time()) / 86400) + (studio and workspace:GetAttribute("HD_DayShift") or 0) end
 function Daily.seed(day) return (day * 2654435761 + 97) % 2147483647 end -- scrambled: plain dates have given equal days before
 function Daily.path(day)
 	local H = table.clone(Config.Hill)

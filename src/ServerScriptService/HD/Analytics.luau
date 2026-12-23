@@ -3,7 +3,8 @@
 local RunService = game:GetService("RunService")
 local Service = game:GetService("AnalyticsService")
 local A = {log = {}, live = not RunService:IsStudio()}
-A.Steps = {"Joined", "Controls ready", "First launch", "First crash", "Second launch", "Editor opened", "Part changed", "Launch after change", "Farm reached", "First upgrade"}
+A.Steps = {"Joined", "Controls ready", "First launch", "First crash", "Second launch", "Editor opened", "Part changed", "Launch after change"}
+-- The funnel ends there: Roblox counts every earlier step as done when a later one is logged, and a good first ride reaches the Farm.
 local F = Enum.AnalyticsCustomFieldKeys
 local function send(player, text, fn)
 	table.insert(A.log, text)

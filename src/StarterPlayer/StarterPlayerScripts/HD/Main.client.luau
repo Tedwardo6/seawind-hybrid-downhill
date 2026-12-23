@@ -77,6 +77,26 @@ local function corners()
 	local on = not editing and phase ~= "ride"
 	for _, k in ipairs({Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList}) do pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(k, on) end) end
 end
+-- gamepad: there is always a chosen button in a menu, and none during a ride (A is the action button there)
+local UIS, GuiService = game:GetService("UserInputService"), game:GetService("GuiService")
+local function pad() return UIS.PreferredInput == Enum.PreferredInput.Gamepad or (RunService:IsStudio() and player:GetAttribute("HD_Pad") == true) end -- (HD_Pad: to test without a controller)
+local function focus()
+	local want = nil
+	if pad() and phase ~= "ride" and phase ~= "wait" then
+		if editing then want = api.host and api.host.focus()
+		else want = api.window and api.window() or (phase == "ready" and launch.hit or again.hit) end
+	end
+	GuiService.SelectedObject = want
+end
+api.focus = focus
+UIS:GetPropertyChangedSignal("PreferredInput"):Connect(focus)
+player:GetAttributeChangedSignal("HD_Pad"):Connect(focus)
+GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function() -- the chosen card was rebuilt
+	if GuiService.SelectedObject == nil and phase ~= "ride" and pad() then task.defer(function() if GuiService.SelectedObject == nil then focus() end end) end
+end)
+input.back.Pressed:Connect(function()
+	if editing then api.host.leave() elseif api.closeWindow then api.closeWindow() end
+end)
 local function setPhase(p)
 	phase = p
 	corners()
@@ -92,6 +112,7 @@ local function setPhase(p)
 	distText.Visible = p ~= "ready"
 	if p ~= "done" then newBest.Visible = false end
 	input.enable(p == "ride")
+	focus()
 end
 local WORD = {flap = "FLAP", hop = "HOP", ram = "RAM", tuck = "TUCK"}
 local function popFx(v, slot, vel, max) if v:pop(slot, max, vel) > 0 then K.sound("shove", 0.5, 0.9 + math.random() * 0.3) end end
@@ -306,7 +327,7 @@ api.go, api.toRamp, api.call = go, toRamp, call
 function api.setDesign(d) return call:InvokeServer("design", d) end
 shared.HDRide = api
 task.spawn(function() local s = call:InvokeServer("hello"); if s and not state then state = s; setPhase(phase); if api.onState then api.onState(s) end end end)
-function api.setEditing(on) editing = on; corners(); api.cameraOff = on; hud.Visible = not on; camCF = nil end
+function api.setEditing(on) editing = on; corners(); api.cameraOff = on; hud.Visible = not on; camCF = nil; focus() end
 local host
 function api.openEditor(slot)
 	if editing or not state then return end

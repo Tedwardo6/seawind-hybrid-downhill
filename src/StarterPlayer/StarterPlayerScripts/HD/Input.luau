@@ -18,7 +18,12 @@ function Input.new(gui, K)
 	local zr = K.new("TextButton", zones, {Name = "Right", Size = UDim2.fromScale(0.5, 1), Position = UDim2.fromScale(0.5, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Selectable = false})
 	bind(L, {UIButton = zl}); bind(R, {UIButton = zr})
 	ctx.Parent = RS
-	local self = {zones = zones, context = ctx, soft = 0, auto = nil}
+	-- gamepad B goes back from the editor or a window
+	local menu = Instance.new("InputContext"); menu.Name = "HDMenu"; menu.Priority = 2000; menu.Sink = false
+	local back = Instance.new("InputAction"); back.Name = "Back"; back.Type = Enum.InputActionType.Bool; back.Parent = menu
+	bind(back, {KeyCode = Enum.KeyCode.ButtonB})
+	menu.Parent = RS
+	local self = {zones = zones, context = ctx, back = back, soft = 0, auto = nil}
 	function self.bindAction(button) bind(act, {UIButton = button}) end
 	function self.enable(on) zones.Visible = on; ctx.Enabled = on end
 	function self.read(dt)

@@ -26,6 +26,7 @@ local rigs = Instance.new("Folder"); rigs.Name = "HDRigs"; rigs.Parent = workspa
 local main = {name = "HDHill", path = Path.generate(Config.Hill)}
 main.hill = Hill.build(main.path, workspace, main.name)
 local daily -- today's track
+local leaveHill -- moves everyone off a hill (set below)
 local function newDay()
 	local day = Daily.day()
 	if not Config.Features.Daily or (daily and daily.day == day) then return end
@@ -33,7 +34,7 @@ local function newDay()
 	t.hill = Hill.build(t.path, workspace, t.name)
 	local old = daily
 	daily = t
-	if old then task.delay(Config.Daily.keepOld, function() old.hill:Destroy() end) end
+	if old then task.delay(Config.Daily.keepOld, function() leaveHill(old); task.wait(3); old.hill:Destroy() end) end
 end
 newDay()
 net.Parent = HD
@@ -55,7 +56,7 @@ local function setTrack(d, track)
 	d.runs.id = id
 end
 local function giveRig(player)
-	local d = P[player]; if not d then return end
+	local d = P[player]; if not d or not player.Parent then return end
 	if d.track.day and d.track ~= daily then setTrack(d, daily or main) end -- (midnight has passed)
 	local design = d.slots[d.data.slot]
 	local S = Stats.fromDesign(design)
@@ -84,6 +85,9 @@ local function push(player)
 	player:SetAttribute("Best", d.data.best); player:SetAttribute("Coins", d.data.coins); player:SetAttribute("Zone", d.data.zone); player:SetAttribute("Daily", d.track.day ~= nil)
 	event:FireClient(player, "state", stateOf(d))
 end
+leaveHill = function(track)
+	for player, d in pairs(table.clone(P)) do if d.track == track then pcall(function() d.runs:finish(); giveRig(player); push(player) end) end end
+end
 local handlers = {}
 function handlers.hello(player) Analytics.step(player, P[player].data, 2); return stateOf(P[player]) end
 function handlers.design(player, design)
@@ -111,7 +115,7 @@ function handlers.buy(player, kind)
 	local data = P[player].data
 	local had = data.coins
 	local ok, why = Progress.buy(data, kind)
-	if ok then Analytics.step(player, data, 10); Analytics.coins(player, false, had - data.coins, data.coins, "upgrade", kind); push(player) end
+	if ok then if data.up.launch + data.up.tough + data.up.repair == 1 then Analytics.event(player, "first_upgrade", data.runs, "Kind - " .. kind) end; Analytics.coins(player, false, had - data.coins, data.coins, "upgrade", kind); push(player) end
 	return ok, why
 end
 function handlers.track(player, want) -- "daily" or "main"
@@ -163,7 +167,7 @@ local function endRun(player, d)
 		if day and w.isBest then task.spawn(function() boards:submit(day, player.UserId, r.dist) end) end
 		Analytics.event(player, "run_end", math.floor(r.dist), "Cause - " .. (d.cause or "other"), day and "Hill - daily" or "Hill - main", "Zone - " .. w.zone)
 		Analytics.coins(player, true, w.coins, d.data.coins, "run")
-		if w.newZone then Analytics.event(player, "zone_reached", w.newZone); if w.newZone >= 2 then Analytics.step(player, d.data, 9) end end
+		if w.newZone then Analytics.event(player, "zone_reached", w.newZone, "Ride - " .. (d.data.runs <= 1 and "first" or d.data.runs < 10 and "2 to 9" or "10 or more")) end
 	end
 	push(player)
 	event:FireClient(player, "result", {dist = r.dist, ok = r.ok, best = day and d.data.daily.best or d.data.best, isBest = w.isBest, coins = w.coins, parts = w.parts, newZone = w.newZone, zone = w.zone})
@@ -200,7 +204,7 @@ local function add(player)
 	task.spawn(function() profile = store:load(player.UserId) end)
 	local t0 = os.clock()
 	while not profile and os.clock() - t0 < 3 do task.wait() end
-	if not profile then -- slow: ride a starter meanwhile, and nothing from it is saved
+	if not profile and player.Parent then -- slow: ride a starter meanwhile, and nothing from it is saved
 		local d = {player = player, profile = {userId = player.UserId, data = Progress.defaults(), canSave = false}, joined = os.clock(), waiting = true}
 		d.data = d.profile.data; d.data.funnel = 99
 		setTrack(d, main); P[player] = d
@@ -210,8 +214,9 @@ local function add(player)
 		while player.Parent and d.runs.state == "Riding" do task.wait(0.2) end
 		player:SetAttribute("Loading", nil)
 	end
+	while not profile do task.wait(0.2) end
 	loading[player] = nil
-	if not player.Parent then store:save(profile, true) budget[player] = nil return end
+	if not player.Parent then P[player] = nil; budget[player] = nil; store:save(profile, true) return end
 	if not profile.canSave then warn("[HD] playing without saving:", profile.why); player:SetAttribute("NotSaving", true) end
 	for i = 1, 3 do profile.data.slots[i] = Designs.validate(profile.data.slots[i]) or table.clone(Designs.Starter) end -- (a part that no longer exists)
 	local d = {player = player, profile = profile, data = profile.data, joined = os.clock()}
@@ -253,7 +258,12 @@ end
 task.spawn(function() while true do task.wait(20); newDay() end end)
 while true do
 	task.wait(0.25)
-	for player, d in pairs(P) do
+	local list = table.clone(P)
+	for player, d in pairs(list) do
+		-- each player's turn is protected: one fault must not stop everybody's distance
+		local ok, e = pcall(function() if P[player] ~= d or not player.Parent then return end
 		if not d.rig or not d.rig.Parent or not d.rig.PrimaryPart then d.runs:finish(); giveRig(player) else d.runs:sample() end -- (fell out of the world: a new one)
+		end)
+		if not ok and os.clock() - (d.warned or -99) > 10 then d.warned = os.clock(); warn("[HD] player turn", e) end
 	end
 end

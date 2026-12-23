@@ -31,7 +31,13 @@ function Meta.new(player, api)
 	-- one window at a time, over a dim sheet that swallows taps
 	local dim = K.new("TextButton", hud, {Name = "Dim", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Visible = false, ZIndex = 40})
 	local open
-	local function close() if open then open.Visible = false; open = nil end; dim.Visible = false end
+	local function close() local was = open; if open then open.Visible = false; open = nil end; dim.Visible = false; if was then api.focus() end end
+	api.closeWindow = close
+	function api.window() -- the first button in the open window, for a gamepad
+		if not open then return nil end
+		for _, n in ipairs({"Go", "Buy", "Close"}) do local b = open:FindFirstChild(n, true); if b then return b:FindFirstChild("Hit") end end
+		return nil
+	end
 	dim.Activated:Connect(close)
 	local function window(name, title, w, h)
 		local f = K.new("TextButton", dim, {Name = name, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 16), BackgroundColor3 = C.panel, Visible = false, ZIndex = 41})
@@ -40,7 +46,7 @@ function Meta.new(player, api)
 		K.button(f, {name = "Close", text = "X", color = C.red, size = UDim2.fromOffset(48, 48), position = UDim2.new(1, -6, 0, 4), anchor = Vector2.new(1, 0), z = 43, plain = true, onClick = close})
 		return f
 	end
-	local function show(f) close(); f.Visible = true; dim.Visible = true; open = f end
+	local function show(f) close(); f.Visible = true; dim.Visible = true; open = f; api.focus() end
 
 	-- upgrades: they belong to the player, so changing the hybrid never costs progress
 	local upWin, upRows = nil, {}
@@ -93,6 +99,7 @@ function Meta.new(player, api)
 		local s = api.state()
 		dayGo.setText(s.daily and "BACK TO THE HILL" or "RIDE IT")
 		dayPart.Text = s.dailyPart and "Today everyone can use: " .. Meta.partName(s.dailyPart) or "Same hill for everyone. Upgrades are off here."
+		if s.daily then dayPart.Text = "Changes to your hybrid on this hill aren't kept." end
 		show(dayWin)
 		local list = api.call:InvokeServer("top")
 		for _, c in ipairs(dayList:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
@@ -115,10 +122,12 @@ function Meta.new(player, api)
 		coins.Position = phase == "ready" and UDim2.new(0.5, 0, 1, -146) or UDim2.new(0.5, 0, 1, -138)
 		coins.Visible = F.Coins and calm and s.runs > 0; coins.Text = comma(s.coins) .. " coins"
 		for _, b in ipairs(side) do b.root.Visible = phase == "ready" and s.step >= 2 end
+		if upWin and phase == "done" and s.step >= 2 and s.coins >= s.cost and math.min(s.up.launch, s.up.tough, s.up.repair) < Config.Economy.maxLevel then side[1].root.Visible = true end -- GO AGAIN skips the ramp
 		local path = api.path()
 		local g = ""
 		if s.daily then g = "TODAY'S HILL"
-		elseif F.Unlocks and s.zone < 3 then g = ("%s studs to the %s"):format(comma(math.max(1, path.length / 3 * s.zone - s.best)), Progress.Zones[s.zone + 1]) end
+		elseif F.Unlocks and s.zone < 3 then g = ("%s studs to the %s"):format(comma(math.max(1, path.length / 3 * s.zone - s.best)), Progress.Zones[s.zone + 1])
+		elseif F.Unlocks then g = s.best >= path.length - 60 and "YOU REACHED THE FINISH!" or ("%s studs to the finish"):format(comma(math.max(1, path.length - s.best))) end
 		goal.Text = g; goal.Visible = calm and g ~= "" and s.runs > 0
 		if upWin then
 			upWin.Title.Text = "UPGRADES   " .. comma(s.coins) .. " coins"

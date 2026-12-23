@@ -52,8 +52,8 @@ function P.animalZone(id) return zones()[id] or 3 end
 function P.owns(data, id, slot)
 	return not Config.Features.Unlocks or P.animalZone(id) == 0 or data.parts[slot .. ":" .. id] == true
 end
--- hand out up to n new parts from the zones reached, mostly from the newest one; returns their keys
-function P.gift(data, n, rng)
+-- hand out up to n new parts from the zones reached, mostly from the newest one if this ride (which got to zone z) reached it
+function P.gift(data, n, rng, z)
 	local got = {}
 	if not Config.Features.Unlocks then return got end
 	local first = Config.Start.firstGift
@@ -62,8 +62,8 @@ function P.gift(data, n, rng)
 		local new, old = {}, {}
 		for slot, l in pairs(Stats.pool()) do
 			for _, id in ipairs(l) do
-				local z = P.animalZone(id)
-				if z > 0 and z <= data.zone and not data.parts[slot .. ":" .. id] then table.insert(z == data.zone and new or old, slot .. ":" .. id) end
+				local az = P.animalZone(id)
+				if az > 0 and az <= data.zone and (az < data.zone or z >= az) and not data.parts[slot .. ":" .. id] then table.insert(az == data.zone and new or old, slot .. ":" .. id) end
 			end
 		end
 		local from = (#new > 0 and (#old == 0 or rng:NextNumber() < 0.7)) and new or old
@@ -138,7 +138,7 @@ function P.settle(data, dist, length, rng)
 	if data.runs == 1 then n = 0 end -- the first gift comes after the second run
 	if data.runs == 2 then n = math.max(n, 1) end
 	data.coins += out.coins
-	out.parts = P.gift(data, n, rng)
+	out.parts = P.gift(data, n, rng, z)
 	data.step = math.max(data.step, math.min(data.runs, 2))
 	return out
 end

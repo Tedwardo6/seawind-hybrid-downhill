@@ -13,7 +13,7 @@ local C = {
 	Sounds = {roll = "", slide = ""}, -- silent slots for the loop of a round and of a flat body: Ted picks the sounds
 	Products = {}, -- EMPTY on purpose. Ted creates products; none of Build a Hybrid's ids belong here.
 	ZoneOverride = {}, -- animal id = 1, 2 or 3
-	Economy = {perStud = 0.03, zoneBonus = 0.2, newZone = 100, firstCost = 60, costGrowth = 1.30, maxLevel = 20, giftFrom = 100},
+	Economy = {perStud = 0.03, zoneBonus = 0.2, newZone = 100, firstCost = 60, costGrowth = 1.30, maxLevel = 20, giftFrom = 500},
 	Upgrade = {launch = {0.8, 0.035}, tough = {1, 0.02}, shield = 45, repairFrom = 1500, repairPer = 45, hitsAtStart = -1, levelsPerHit = 3}, -- launch, tough: multiplier at level 0, added per level. Toughness also adds a hit every few levels.
 	-- shield: studs of protected start per Launch level. repair: clean studs that bring a part back, at level 1 and less per level.
 	DefaultControl = "B", -- A: steer only. B: steer plus one action button.

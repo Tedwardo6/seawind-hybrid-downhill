@@ -833,6 +833,7 @@ function D.init(ctx)
 	end
 	-- X keeps what you made, like DONE. Only an animal without a body is dropped, because it can't ride.
 	function D.leave() if dirty and pick.body then D.done() else panel.close() end end
+	ctx.leave = D.leave; ctx.selected = function() return selected end
 	local rnd = pill("Random", "Random", UDim2.fromOffset(152, small and 80 or 64), UDim2.new(1, -M - 296, 1, -M - 6), function()
 		K.sound("click"); fillRandom(); dirty = true; D.refresh()
 	end)

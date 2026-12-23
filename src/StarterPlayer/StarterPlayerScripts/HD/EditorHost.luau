@@ -70,6 +70,8 @@ function Host.new(player, api, getState)
 			ctx.dev.refresh()
 		end
 	end
+	function Host.leave() ctx.leave() end
+	function Host.focus() local t = rootF:FindFirstChild("Tab_" .. (ctx.selected and ctx.selected() or "head"), true); return t and t:FindFirstChild("Hit") end
 	function Host.close() ctx.panels.DesignScreen.close() end
 	return Host
 end
