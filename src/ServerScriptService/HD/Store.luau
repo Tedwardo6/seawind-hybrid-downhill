@@ -3,6 +3,7 @@
 local Http = game:GetService("HttpService")
 local Store = {}
 Store.__index = Store
+Store.LOCK_FOR = 150
 local LOCK_FOR = 150 -- seconds a server may keep a profile without refreshing it
 local function copy(t) return Http:JSONDecode(Http:JSONEncode(t)) end
 
@@ -21,12 +22,15 @@ function Store.mock(fail)
 end
 -- opts: job (this server's id), now(), wait(seconds), fill(data), tries
 function Store.new(backend, opts)
-	return setmetatable({b = backend, job = opts.job, now = opts.now, wait = opts.wait, fill = opts.fill, tries = opts.tries or 5, open = {}}, Store)
+	return setmetatable({b = backend, job = opts.job, now = opts.now, wait = opts.wait, fill = opts.fill, tries = opts.tries or 5, saving = {}, open = {}}, Store)
 end
 local function key(userId) return "User_" .. userId end
 function Store:load(userId)
 	local why
-	for i = 1, self.tries do
+	while self.saving[userId] do self.wait(0.2) end -- a quick rejoin: let the last save finish first
+	local i, busyUntil = 0, self.now() + LOCK_FOR + 20 -- another server's lock is waited out, a plain failure only tried a few times
+	while true do
+		i += 1
 		local busy = false
 		local ok, res = pcall(function()
 			return self.b:UpdateAsync(key(userId), function(old)
@@ -44,7 +48,9 @@ function Store:load(userId)
 			return p
 		end
 		why = ok and "busy" or tostring(res)
-		if i < self.tries then self.wait(busy and 6 or 2 * i) end
+		if ok and busy and self.now() < busyUntil then self.wait(6)
+		elseif not (ok and busy) and i < self.tries then self.wait(2 * i)
+		else break end
 	end
 	local p = {userId = userId, data = self.fill({}), canSave = false, why = why}
 	self.open[userId] = p
@@ -53,6 +59,19 @@ end
 -- release = true gives the profile up. Returns true when it was written.
 function Store:save(p, release)
 	if not p.canSave then return false end
+	if not release then return self:write(p, false) end
+	self.saving[p.userId] = true -- the last save of a visit gets three tries
+	local done = false
+	for i = 1, 3 do
+		done = self:write(p, true)
+		if done or not p.canSave then break end
+		self.wait(i)
+	end
+	self.saving[p.userId] = nil
+	return done
+end
+function Store:busy() return next(self.saving) ~= nil end
+function Store:write(p, release)
 	local lost = false
 	local snap = copy(p.data)
 	local ok, err = pcall(function()

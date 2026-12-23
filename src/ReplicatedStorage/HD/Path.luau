@@ -58,10 +58,12 @@ function Path.generate(H, seed)
 	while cs < s - 200 do
 		local at = cs
 		while gapNear(at, 170, 50) and at < s - 200 do at += 30 end
-		local lanes = {"fence", "log", "bramble"}
+		-- each zone has its own mix, so a hybrid that breezes through one can struggle in the next
+		local z = math.clamp(math.floor(at / s * 3) + 1, 1, 3)
+		local lanes = table.clone(H.zoneLanes[z])
 		for i = 3, 2, -1 do local j = rng:NextInteger(1, i); lanes[i], lanes[j] = lanes[j], lanes[i] end
 		local c = {s = at, lanes = {}}
-		for i, kind in ipairs(lanes) do c.lanes[kind] = (i - 2) * H.lane; table.insert(self.gates, {kind = kind, s = at, off = (i - 2) * H.lane, half = H.lane / 2, choice = true}) end
+		for i, kind in ipairs(lanes) do table.insert(c.lanes, {kind = kind, off = (i - 2) * H.lane}); table.insert(self.gates, {kind = kind, s = at, off = (i - 2) * H.lane, half = H.lane / 2, choice = true}) end
 		table.insert(self.choices, c)
 		cs = math.max(cs + H.choiceEvery, at + 330)
 	end

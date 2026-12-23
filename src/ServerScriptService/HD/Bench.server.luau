@@ -31,7 +31,7 @@ local function run(job)
 		local m = Rig.build(S)
 		m.Parent = holder
 		m.PrimaryPart:SetNetworkOwner(nil)
-		local st = Ride.new(m, path, S, {control = job.control or "B", off = q.off, launch = job.launch, tough = job.tough, stamina = job.stamina, hits = job.hits})
+		local st = Ride.new(m, path, S, {control = job.control or "B", off = q.off, launch = job.launch, tough = job.tough, stamina = job.stamina, hits = job.hits, shield = job.shield, repair = job.repair})
 		Ride.launch(st)
 		table.insert(live, {q = q, st = st, rng = Random.new(q.rs), rnd = 0, nextT = 0})
 	end

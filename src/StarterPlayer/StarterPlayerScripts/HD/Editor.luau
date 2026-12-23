@@ -329,6 +329,8 @@ function D.init(ctx)
 		l.Parent = parent
 		return l
 	end
+	local small = ctx.uiScale and ctx.uiScale() < 0.9 -- phones and tablets: bigger tabs, X, dark mode, Clear and Random
+	local ROW = small and 40 or 0 -- the 1 2 3 row is this much taller
 	-- a rounded white surface with a soft coloured drop shadow; returns the holder (place and size it) and the face (fill it)
 	local function surface(parent, props, radius, shadowOffset, shadowAlpha)
 		local holder = K.new("Frame", parent, {BackgroundTransparency = 1, BorderSizePixel = 0})
@@ -373,13 +375,13 @@ function D.init(ctx)
 		pressable(holder, function() selectTab(slot) end)
 		tabs[slot] = {holder = holder, fill = fill, vp = vp, plus = plus, label = lab}
 	end
-	local palTitle = text(palFace, "", {Name = "Title", Position = UDim2.fromOffset(144, 64), Size = UDim2.new(1, -160, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = Z + 4})
-	local palCount = text(palFace, "", {Name = "Count", Position = UDim2.fromOffset(144, 70), Size = UDim2.new(1, -160, 0, 20), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = Z + 4, TextColor3 = TEXT_SOFT, body = true})
-	local grid = K.new("ScrollingFrame", palFace, {Name = "Grid", Position = UDim2.fromOffset(136, 104), Size = UDim2.new(1, -144, 1, -112), BackgroundTransparency = 1, BorderSizePixel = 0,
+	local palTitle = text(palFace, "", {Name = "Title", Position = UDim2.fromOffset(144, 64 + ROW), Size = UDim2.new(1, -160, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = Z + 4})
+	local palCount = text(palFace, "", {Name = "Count", Position = UDim2.fromOffset(144, 70 + ROW), Size = UDim2.new(1, -160, 0, 20), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = Z + 4, TextColor3 = TEXT_SOFT, body = true})
+	local grid = K.new("ScrollingFrame", palFace, {Name = "Grid", Position = UDim2.fromOffset(136, 104 + ROW), Size = UDim2.new(1, -144, 1, -112 - ROW), BackgroundTransparency = 1, BorderSizePixel = 0,
 		ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollBarThickness = 4, ScrollBarImageColor3 = INDIGO, ZIndex = Z + 4})
 	K.new("UIPadding", grid, {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 16)})
 	K.new("UIGridLayout", grid, {CellSize = UDim2.new(1 / 3, -8, 0, 120), CellPadding = UDim2.fromOffset(8, 12), SortOrder = Enum.SortOrder.LayoutOrder})
-	local emptyNote = text(palFace, "", {Name = "Empty", Size = UDim2.new(1, -160, 0, 48), Position = UDim2.fromOffset(144, 112), ZIndex = Z + 5, TextColor3 = TEXT_SOFT, TextWrapped = true, Visible = false, body = true})
+	local emptyNote = text(palFace, "", {Name = "Empty", Size = UDim2.new(1, -160, 0, 48), Position = UDim2.fromOffset(144, 112 + ROW), ZIndex = Z + 5, TextColor3 = TEXT_SOFT, TextWrapped = true, Visible = false, body = true})
 
 	-- name and chips (income, bonus), centred above the creature ----------------------------------------------------------
 	local info = K.new("Frame", root, {Name = "Info", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, LEFT_W / 2, 0, 20), Size = UDim2.fromOffset(640, 166), ZIndex = Z + 2})
@@ -397,7 +399,8 @@ function D.init(ctx)
 	local chipOf = {}
 	for i, d in ipairs({{"Weight", Color3.fromRGB(120, 190, 255), Color3.fromRGB(60, 120, 240)}, {"Balance", Color3.fromRGB(255, 200, 90), Color3.fromRGB(245, 140, 40)}, {"Glide", Color3.fromRGB(130, 226, 150), Color3.fromRGB(40, 170, 110)}}) do
 		local f, l = chip(d[1], d[2], d[3], i, WHITE)
-		l.TextSize = 24
+		l.TextSize = small and 21 or 24; l.TextWrapped = false
+		if small then local pad = f:FindFirstChildOfClass("UIPadding"); pad.PaddingLeft = UDim.new(0, 12); pad.PaddingRight = UDim.new(0, 12) end
 		local st = Instance.new("UIStroke"); st.Color = INDIGO_D; st.Thickness = 1.5; st.Transparency = 0.3; st.Parent = l
 		chipOf[d[1]] = {f = f, l = l}
 	end
@@ -408,9 +411,9 @@ function D.init(ctx)
 	local hintLabel = text(hint, "Drag to spin  \u{00B7}  Tap a part to change it", {AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 40), TextScaled = false, TextSize = 20, ZIndex = Z + 3, body = true})
 
 	-- close (top right)
-	local closeH, closeF, closeSh = surface(root, {Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -M, 0, TOP), Size = UDim2.fromOffset(56, 56), ZIndex = Z + 3}, 28, 4, 0.75)
+	local closeH, closeF, closeSh = surface(root, {Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -M, 0, TOP), Size = UDim2.fromOffset(small and 80 or 56, small and 80 or 56), ZIndex = Z + 3}, small and 40 or 28, 4, 0.75)
 	local closeX = text(closeF, "X", {Size = UDim2.fromScale(0.46, 0.46), Position = UDim2.fromScale(0.27, 0.27), ZIndex = Z + 5, TextColor3 = INDIGO})
-	pressable(closeH, function() panel.close() end)
+	pressable(closeH, function() D.leave() end)
 
 	-- slide the panel and name in when the screen opens
 	root:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -538,14 +541,14 @@ function D.init(ctx)
 		toast = function(t, k) if ctx.Hud then ctx.Hud.toast(t, k) end end,
 		buyPass = function(from) openPassPop(from or "locked") end,
 	})
-	modeBar = K.new("Frame", palFace, {Name = "Modes", Position = UDim2.fromOffset(136, 8), Size = UDim2.new(1, -144, 0, 48), BackgroundColor3 = RAIL, BorderSizePixel = 0, ZIndex = Z + 4})
+	modeBar = K.new("Frame", palFace, {Name = "Modes", Position = UDim2.fromOffset(136, 8), Size = UDim2.new(1, -144, 0, 48 + ROW), BackgroundColor3 = RAIL, BorderSizePixel = 0, ZIndex = Z + 4})
 	K.corner(modeBar, 16)
 	local modeBtns = {}
 	local MODES = {{1, "1"}, {2, "2"}, {3, "3"}}
 	local function setMode(md)
 		if md == ctx.slot() then return end
 		K.sound("click", 0.35)
-		ctx.setSlot(md, design())
+		if not ctx.setSlot(md, design()) then return end
 		pick = table.clone(ctx.current()); dirty = false
 		if not found(pick[selected] or "") then selected = selected end
 		D.refresh()
@@ -769,7 +772,19 @@ function D.init(ctx)
 				if place(g.a, selected) then K.sound("click"); D.refresh() end
 			end, i)
 		end
-		emptyNote.Visible = #order == 0
+		-- parts you don't have yet: a dark shape and where it comes from
+		local n = #order
+		for _, an in ipairs(Animals.list) do
+			if found(an.id) and Animals.hasSlot(an.id, selected) and not ctx.owns(an.id, selected) then
+				n += 1
+				local cell, face = card(n, T.noneTop, T.noneBottom, T.noneStroke, 2)
+				local vp = newVp(face, {Size = UDim2.new(1, -8, 1, -40), Position = UDim2.fromOffset(4, 4), ZIndex = Z + 7, ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.45})
+				showIn(vp, pieceOf(an.id, selected), (selected == "head") and 1.8 or 1.45)
+				text(face, ctx.lock(an.id), {Size = UDim2.new(1, -8, 0, 18), Position = UDim2.new(0, 4, 1, -30), ZIndex = Z + 7, TextColor3 = T.text, body = true})
+				addCard(cell, function() K.sound("deny"); ctx.Hud.toast(ctx.lock(an.id) .. "!", "warn") end, n)
+			end
+		end
+		emptyNote.Visible = n == 0
 		if #order == 0 then
 			emptyNote.Text = "No " .. string.lower(SLOT_LABEL[selected]) .. " yet. Ride farther to win one!"
 			emptyNote.Position = UDim2.fromOffset(144, selected ~= "body" and 248 or 112)
@@ -806,24 +821,29 @@ function D.init(ctx)
 		return b
 	end
 	create = pill("Create", "DONE", UDim2.fromOffset(280, 80), UDim2.new(1, -M, 1, -M - 6), function()
+		D.done()
+	end)
+	function D.done()
 		if create.kind ~= "go" then K.sound("deny") return end
 		K.sound("click")
 		local sent = {}
 		for s, d in pairs(design()) do sent[s] = d.a; seen[d.a] = true end
 		local ok, why = ctx.apply(sent)
 		if ok then dirty = false; panel.close() else K.sound("deny"); ctx.Hud.toast(why or "Couldn't use that", "warn") end
-	end)
-	local rnd = pill("Random", "Random", UDim2.fromOffset(152, 64), UDim2.new(1, -M - 296, 1, -M - 6), function()
+	end
+	-- X keeps what you made, like DONE. Only an animal without a body is dropped, because it can't ride.
+	function D.leave() if dirty and pick.body then D.done() else panel.close() end end
+	local rnd = pill("Random", "Random", UDim2.fromOffset(152, small and 80 or 64), UDim2.new(1, -M - 296, 1, -M - 6), function()
 		K.sound("click"); fillRandom(); dirty = true; D.refresh()
 	end)
 	-- (Mason 12-10) CLEAR: empty every slot, to build your own from scratch (next to RANDOM)
-	local clr = pill("Clear", "Clear", UDim2.fromOffset(124, 64), UDim2.new(1, -M - 296 - 152 - 12, 1, -M - 6), function()
+	local clr = pill("Clear", "Clear", UDim2.fromOffset(124, small and 80 or 64), UDim2.new(1, -M - 296 - 152 - 12, 1, -M - 6), function()
 		K.sound("click"); pick = {}; dirty = true; selected = "body"; D.refresh()
 	end)
 	clr.style(Color3.fromRGB(255, 140, 140), Color3.fromRGB(230, 80, 90), Color3.fromRGB(160, 40, 55), WHITE, Color3.fromRGB(130, 30, 45))
 
 	-- dark mode toggle (left of the close button): a moon in light mode, a sun in dark mode
-	local modeH, modeF, modeSh = surface(root, {Name = "DarkMode", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -M - 56 - 12, 0, TOP), Size = UDim2.fromOffset(56, 56), ZIndex = Z + 3}, 28, 4, 0.75)
+	local modeH, modeF, modeSh = surface(root, {Name = "DarkMode", AnchorPoint = Vector2.new(1, 0), Position = small and UDim2.new(1, -M, 0, TOP + 92) or UDim2.new(1, -M - 56 - 12, 0, TOP), Size = UDim2.fromOffset(small and 80 or 56, small and 80 or 56), ZIndex = Z + 3}, small and 40 or 28, 4, 0.75)
 	local orb = K.new("Frame", modeF, {Name = "Orb", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.fromRGB(255, 200, 60), BorderSizePixel = 0, ZIndex = Z + 5})
 	K.corner(orb, 13)
 	local bite = K.new("Frame", modeF, {Name = "Bite", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 8, 0.5, -6), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = Z + 6})
@@ -1035,6 +1055,7 @@ function D.init(ctx)
 	ctx.dev.place = function(a, slot) local ok = place(a, slot); D.refresh(); return ok end
 	ctx.dev.pick = function() return table.clone(pick) end
 	ctx.dev.tab = function(slot) if slot then selected = slot; D.refresh() end return selected end
+	ctx.dev.refresh = function() D.refresh() end
 	ctx.dev.palette = palette
 	ctx.dev.random = function() fillRandom(); D.refresh() end
 	D.panel = panel

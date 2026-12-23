@@ -11,9 +11,11 @@ local overlap = OverlapParams.new()
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Include
 overlap.FilterType = Enum.RaycastFilterType.Include
-function Ride.setHill(hill)
-	ray.FilterDescendantsInstances = {hill.Ground, hill.Obstacles}
-	overlap.FilterDescendantsInstances = {hill.Obstacles}
+function Ride.setHill(...) -- one or more hills
+	local a, b = {}, {}
+	for _, hill in ipairs({...}) do table.insert(a, hill.Ground); table.insert(a, hill.Obstacles); table.insert(b, hill.Obstacles) end
+	ray.FilterDescendantsInstances = a
+	overlap.FilterDescendantsInstances = b
 end
 
 -- opts: control "A"/"B", off (sideways start), launch / tough / stamina multipliers
@@ -48,6 +50,7 @@ function Ride.reset(st)
 	st.air, st.airTotal, st.spin, st.upTime, st.slow, st.popCd, st.hopCd, st.actCd = 0, 0, 0, 0, 0, 0, 0, 0
 	st.stamina = Config.Ride.stamina * (st.opts.stamina or 1)
 	st.ram, st.tuck, st.maxV, st.cause, st.pops, st.lastHeld, st.fence = 0, 0, 0, nil, 0, false, 1 -- (fence: next gate)
+	st.bumps, st.ghost, st.lost, st.cleanFrom, st.maxHp, st.fits = 0, false, {}, 0, st.hp, 0
 	st.grounded = true; st.flip, st.wrigCd = 0, 0; st.markS, st.markT = 0, 0; st.hits = {}
 	setGroup(st, "HDHybrid")
 	Ride.hold(st)
@@ -90,7 +93,7 @@ local POP_ORDER = {
 function Ride.pop(st, why)
 	for _, slot in ipairs(POP_ORDER[why] or POP_ORDER.tumble) do
 		if st.parts[slot] and not st.popped[slot] then
-			st.popped[slot] = true; st.pops += 1
+			st.popped[slot] = true; st.pops += 1; table.insert(st.lost, slot)
 			for _, p in ipairs(st.parts[slot]) do p.CanCollide = false end
 			return slot
 		end
@@ -112,6 +115,8 @@ local function finish(st, cause, ev)
 end
 -- one hit: lose a part, and after the last one the ride is over. Returns true when it ended.
 local function hurt(st, cause, why, ev, hard)
+	st.cleanFrom = st.best
+	if st.best < (st.opts.shield or 0) then st.popCd = Config.Ride.popCooldown; table.insert(ev, {type = "shield"}) return false end -- the protected start
 	st.hp -= 1
 	st.popCd = Config.Ride.popCooldown
 	local slot = Ride.pop(st, why)
@@ -155,6 +160,7 @@ function Ride.step(st, input, dt)
 	else st.air += dt; st.airTotal += dt end
 
 	-- crash: velocity change that gravity and our own forces don't explain
+	local lift = Vector3.zero -- one-off velocity changes
 	local jolt = (vel - (st.pv + (st.pa - V3(0, g, 0)) * st.pdt)).Magnitude
 	local onFeet = upY > 0.6 and wasAir > 0.05
 	local soft = 1
@@ -177,14 +183,50 @@ function Ride.step(st, input, dt)
 			end
 			table.insert(st.hits, ("%d:%s:%d:%d"):format(s, cause, jolt, upY * 100))
 			table.insert(ev, {type = "hit", jolt = jolt, cause = cause})
-			if hurt(st, cause, what and "obstacle" or cause == "landing" and "landing" or "tumble", ev, jolt > R.endAt) then return ev end
+			local free = false
+			if jolt <= R.endAt then
+				if cause == "landing" and onFeet and jolt < R.landHard then free = true
+				elseif (cause == "rock" or cause == "bump") and st.bumps < R.freeBumps then free = true; st.bumps += 1 end
+			end
+			if free then -- costs speed, not a hit
+				st.hits[#st.hits] = nil
+				st.popCd = R.popCooldown; lift -= vel * R.landCost
+				table.insert(ev, {type = "bump", cause = cause})
+			elseif hurt(st, cause, what and "obstacle" or cause == "landing" and "landing" or "tumble", ev, jolt > R.endAt) then return ev end
 		end
 	end
 
+	if st.ghost and (pos.Y > ground + S.stand + 1 or (vel.Y < 0 and st.t - st.net > 0.1)) then -- above the ground again: solid once more
+		st.ghost = false
+		for slot, l in pairs(st.parts) do for _, p in ipairs(l) do p.CanCollide = not P[slot] and p:GetAttribute("Solid") == true end end
+	end
+	-- repair: enough clean studs bring back the last lost part and one hit
+	local rep = st.opts.repair or 0
+	local byGate = st.fits >= R.gateHeal
+	if st.hp < st.maxHp and not st.ghost and (byGate or rep > 0 and st.best - st.cleanFrom >= rep) then
+		if byGate then st.fits = 0 else st.cleanFrom = st.best end
+		st.hp += 1
+		local slot = table.remove(st.lost)
+		if slot then P[slot] = nil; for _, p in ipairs(st.parts[slot]) do p.CanCollide = p:GetAttribute("Solid") == true end end
+		table.insert(ev, {type = "repair", slot = slot})
+	end
 	-- the other ways a run ends
 	if pos.Y < ground - 22 then
 		local _, _, _, _, i = st.path:project(pos)
 		local gap = st.path.gap[i] or st.path.gap[i - 1] or st.path.gap[i + 1]
+		if gap and math.abs(off) < st.path.H.edge and st.hp > 1 then
+			if not st.ghost then -- the net: one hit, and back up through the gap
+				table.insert(st.hits, ("%d:gap:0:%d"):format(s, upY * 100))
+				if hurt(st, "gap", "tumble", ev) then return ev end
+				st.popCd = R.netGrace; st.ghost = true; st.net = st.t
+				for _, l in pairs(st.parts) do for _, p in ipairs(l) do p.CanCollide = false end end
+				local v = fwd * R.netForward; v = V3(v.X, R.netUp, v.Z)
+				root.AssemblyLinearVelocity = v; root.AssemblyAngularVelocity *= 0.3
+				st.pv, st.pa, st.pdt = v, Vector3.zero, dt
+				table.insert(ev, {type = "net"})
+				return ev
+			elseif vel.Y > 0 then st.pv, st.pa, st.pdt = vel, Vector3.zero, dt return ev end
+		end
 		finish(st, (math.abs(off) < st.path.H.edge and gap) and "gap" or "edge", ev) return ev
 	end
 	if math.abs(off) > st.path.H.edge then finish(st, "edge", ev) return ev end
@@ -194,7 +236,6 @@ function Ride.step(st, input, dt)
 	if st.t > R.maxTime then finish(st, "time", ev) return ev end
 
 	-- action button
-	local lift = Vector3.zero -- one-off velocity changes
 	local held = input.action == true
 	if held and not st.lastHeld and st.opts.control ~= "A" and st.actCd <= 0 and st.stamina >= 1 then
 		local a = Ride.action(st)
@@ -229,11 +270,12 @@ function Ride.step(st, input, dt)
 	while gates[st.fence] and gates[st.fence].s < s - 1 do
 		local o = gates[st.fence]
 		st.fence += 1
-		if math.abs(off - o.off) <= o.half then
+		if math.abs(off - o.off) <= o.half or (o.off > o.half and off > o.off) or (o.off < -o.half and off < o.off) then -- (the outer lanes reach the edge)
 			local over = pos.Y - ground - S.stand > GATE_H[o.kind]
 			local free = Ride.passes(st, o.kind)
 			local by = over and "over" or free and "part" or (st.ram > 0 and CLEARS.ram[o.kind] or st.tuck > 0 and CLEARS.tuck[o.kind]) and "action" or nil
 			table.insert(ev, {type = "gate", id = o.id, kind = o.kind, by = by})
+			if by == "part" then st.fits += 1 end
 			if not by then
 				lift -= vel * R.missCost
 				table.insert(st.hits, ("%d:%s:0:%d"):format(s, o.kind, upY * 100))
@@ -304,7 +346,8 @@ end
 local function laneFor(st, c)
 	local best, bestD
 	local act = st.opts.control ~= "A" and CLEARS[Ride.action(st)] or {}
-	for kind, off in pairs(c.lanes) do
+	for _, l in ipairs(c.lanes) do
+		local kind, off = l.kind, l.off
 		local d = math.abs(off - st.off) + (Ride.passes(st, kind) and 0 or act[kind] and 60 or 200)
 		if not bestD or d < bestD then best, bestD = off, d end
 	end

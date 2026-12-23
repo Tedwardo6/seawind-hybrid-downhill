@@ -1,32 +1,53 @@
 # Status
 
-**2026-12-23:** The ride, the editor and saving work in LAB (place 140508645952423). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
+**2026-12-23:** The whole loop plays in LAB (place 140508645952423, saved as version 35). Nothing is published and MAIN was not touched. Handbook read at commit 4812551.
+
+## Try it
+
+Open LAB in Studio and press Play. Coins, unlocks, upgrades, the daily hill and the shop window are **on in Studio only**, through five Workspace attributes: `HD_Coins`, `HD_Unlocks`, `HD_Upgrades`, `HD_Daily`, `HD_Shop`. `Config.Features` is still false for all five, so outside Studio they are off until Ted says so. Remove an attribute to see the game without it.
 
 ## Works
 
-- A hill built from a seed, about 7,000 studs long, with three-lane choices, gaps, rocks and ramps.
-- Any hybrid of the 80 animals turns into a physics rig that rides, loses parts and crashes.
-- Ramp, launch, steer, one action button, follow camera, crash line, go again.
-- The editor from Build a Hybrid without fossils, income and purchases, with three saved hybrids and plain words for weight, balance, glide and which lanes the animal passes.
-- After a crash, CHANGE SOMETHING opens the editor on the part that was to blame. Crash to changed hybrid on the ramp takes three taps.
-- Saving with one owner at a time. If loading fails the player can still play and nothing is written. New store name `HD_Players_v1`.
+- Ramp, launch, steer, one button, lose parts, crash, go again. Three zones on a 7,000-stud hill.
+- The editor from Build a Hybrid with three saved hybrids. Parts you don't have show as dark shapes.
+- A first new part after run two. Coins, three upgrades (launch, toughness, repair).
+- A daily hill, the same for everyone, with a top list. Upgrades are off there.
+- Other players on the hill, and a flag where each one's best ended.
+- Saving with one owner at a time. If loading fails you can still play and nothing is written.
+- Shop window says "Coming soon". There are no product ids anywhere.
 
 ## How it was tested
 
-- 20 crash-and-relaunch cycles: same part count and mass every time. Client and server distance within 3 studs in all 20.
-- 300 part swaps through the editor, 50 per slot: none failed, one rig left, no errors.
-- 12 saving checks on a fake data store. **Real data stores were never used**: Studio has no access to them, and that setting was not changed.
-- Cheats tried from a real client: teleport, fast hops, flying high, broken numbers, five finishes, 50 relaunches at once. None changed the best score.
-- Ride benchmark: `research/ride-benchmark.md`.
+- Two and eight real Studio clients at once: no errors, nothing left behind when one leaves mid-ride. The eight ran at about 14 frames a second because one PC ran them all, so this says nothing about speed on a phone.
+- 300 part swaps through the editor on the final code but for one size setting: none failed.
+- Cheats from a real client (teleport, hops, flying, broken numbers, five finishes, 50 relaunches, bad calls): no change to best score or coins.
+- 100 upgrade purchases at once never overspent.
+- Purchases with fake receipts: paid once, and a failed save is not confirmed and pays later, once.
+- Saving on a fake data store.
+- Screens at 667x375, 844x390, 1024x768 and 1920x1080 in the device simulator. On the smallest phone every button is at least 44 pixels.
+- Event order from joining to the first upgrade, in Studio only.
+- Ride: `research/ride-benchmark.md`.
 
 ## Not tested
 
-- Phones, touch, gamepads, two players at once, real saves.
-- Whether it is fun. Ted decides.
+- A real phone, a finger, a gamepad, sound by ear. Real data stores, real purchases, the analytics dashboard, a day change at midnight.
+- Network use: the Studio test showed zero, which can't be right.
+- **Whether it is fun. Ted decides.**
 
-## Next
+## Weak spots
 
-First session, zones, coins, upgrades (off by default in `Config.Features`), playing together. Purchases stay off.
+- A model says a typical player finishes the hill in about 9 minutes.
+- Horns are the strongest part by some way, and Toughness the best upgrade by a lot.
+- Launch and Repair barely show before level 10.
+
+## For Ted to decide
+
+1. Is it fun?
+2. Controls A (steer only) or B (steer and one button). B is the default.
+3. Which of the five features go on.
+4. Sounds for rolling and sliding. The slots are silent.
+5. Products and prices, whenever you want them.
+6. Server Authority (Roblox's own cheat protection) needs a place setting only you should change.
 
 ## About `src/`
 

@@ -81,6 +81,10 @@ function View:pop(slot, max, vel)
 	self:hide(slot, true)
 	return n
 end
+function View:heal(slot, keepAcc)
+	self.gone[slot] = nil; self:hide(slot, false)
+	if slot == "head" and not keepAcc and self.gone.headAcc then self.gone.headAcc = nil; self:hide("headAcc", false) end
+end
 function View:restore()
 	for s in pairs(self.gone) do self:hide(s, false) end
 	table.clear(self.gone)

@@ -52,6 +52,18 @@ function Hill.build(path, parent, name)
 			end
 		end
 	end
+	local gi = 0
+	while gi < path.n do -- a net under every gap
+		if path.gap[gi] then
+			local e = gi
+			while path.gap[e + 1] do e += 1 end
+			local a, b = V3(path.x[gi], path.y[gi], -gi * path.dz), V3(path.x[e + 1], path.y[e + 1], -(e + 1) * path.dz)
+			local net = part(rails, "Net", V3(H.width, 1, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b) - V3(0, 25, 0), Color3.fromRGB(90, 200, 255))
+			net.CanCollide, net.CanQuery, net.CanTouch, net.Transparency = false, false, false, 0.25
+			gi = e
+		end
+		gi += 1
+	end
 	-- run-out at the bottom and a pad at the top
 	local e = V3(path.x[path.n], path.y[path.n], -path.n * path.dz)
 	part(ground, "Slab", V3(H.width, H.thick, 260), CF(e + V3(0, -H.thick / 2, -130)), Color3.fromRGB(235, 240, 245))
@@ -84,8 +96,8 @@ function Hill.build(path, parent, name)
 	end
 	for _, g in ipairs(path.gates) do
 		local p, f = path:at(g.s)
-		local base = CFrame.lookAt(p, p + V3(0, f.Y, f.Z)) * CF(g.off, 0, 0)
-		local w = g.half * 2 - 1.5
+		local base = CFrame.lookAt(p, p + V3(0, f.Y, f.Z)) * CF(g.off + (g.off > 1 and 4 or g.off < -1 and -4 or 0), 0, 0)
+		local w = g.half * 2 - 1.5 + (math.abs(g.off) > 1 and 8 or 0)
 		if g.kind == "fence" then
 			for _, y in ipairs({1.4, 3.4}) do prop(g.id, "fence", V3(w, 1, 0.6), base * CF(0, y, 0), Color3.fromRGB(240, 236, 224)) end
 			for k = -1, 1 do prop(g.id, "fence", V3(1, 5, 1), base * CF(k * (w / 2 - 0.5), 2.3, 0), Color3.fromRGB(225, 215, 195)) end
@@ -103,6 +115,8 @@ function Hill.build(path, parent, name)
 		end
 	end
 	model:SetAttribute("Seed", path.seed)
+	model:SetAttribute("OriginX", path.ox)
+	model:SetAttribute("Pieces", #ground:GetChildren() + #obs:GetChildren() + #rails:GetChildren() + #gates:GetChildren()) -- a client waits for all of them
 	model:SetAttribute("Ready", true)
 	model.Parent = parent
 	return model

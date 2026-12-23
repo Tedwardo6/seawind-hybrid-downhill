@@ -9,9 +9,13 @@ local C = {
 		slot2 = {body = "pig", head = "duck", legs = "elephant", tail = "hippo"},
 		slot3 = {body = "duck", head = "hippo", legs = "pig", tail = "elephant"},
 	},
+	Daily = {origin = 1500, keepOld = 130, boardEvery = 60, boardSize = 10}, -- where the daily hill stands, how long yesterday's stays up
+	Sounds = {roll = "", slide = ""}, -- silent slots for the loop of a round and of a flat body: Ted picks the sounds
+	Products = {}, -- EMPTY on purpose. Ted creates products; none of Build a Hybrid's ids belong here.
 	ZoneOverride = {}, -- animal id = 1, 2 or 3
 	Economy = {perStud = 0.03, zoneBonus = 0.2, newZone = 100, firstCost = 60, costGrowth = 1.30, maxLevel = 20, giftFrom = 100},
-	Upgrade = {launch = {0.8, 0.035}, tough = {1, 0.02}, stamina = {1, 0.1}, hitsAtStart = -1, levelsPerHit = 5}, -- multiplier at level 0, added per level. Toughness also adds a hit every few levels.
+	Upgrade = {launch = {0.8, 0.035}, tough = {1, 0.02}, shield = 45, repairFrom = 1500, repairPer = 45, hitsAtStart = -1, levelsPerHit = 3}, -- launch, tough: multiplier at level 0, added per level. Toughness also adds a hit every few levels.
+	-- shield: studs of protected start per Launch level. repair: clean studs that bring a part back, at level 1 and less per level.
 	DefaultControl = "B", -- A: steer only. B: steer plus one action button.
 	Hill = {
 		seed = 7, dz = 20, segments = 336, startY = 2560, width = 104, thick = 8,
@@ -20,6 +24,7 @@ local C = {
 		curveA = 30, curveAPeriod = 1000, curveB = 12, curveBPeriod = 450,
 		straight = 260,
 		gapEvery = 800, gapFrom = 1100, gapTo = 6200, boostShare = 0.5, -- half the gaps have a boost strip; the others are longer and need speed or wings
+		zoneLanes = {{"fence", "log", "bramble"}, {"fence", "fence", "bramble"}, {"log", "log", "bramble"}}, -- Backyard, Farm, Forest
 		choiceFrom = 480, choiceEvery = 400, lane = 24, -- three lanes: fences, logs, brambles
 		firstObstacle = 190, logEvery = 260, bumpClear = 130, spacingStart = 130, spacingEnd = 60,
 	},
@@ -41,6 +46,9 @@ local C = {
 		noseFrom = 0.4, noseDive = 45, legSoak = 0.2, wingSoak = 1.4,
 		hopLanding = 22, hopImpulse = 26, hopCooldown = 0.6,
 		missCost = 0.35,
+		gateHeal = 2, -- this many gates cleared by the animal's own part bring back a hit and a part
+		landHard = 130, landCost = 0.2, freeBumps = 1, -- a landing on the feet costs speed, not a hit; so does the first rock or bump of a ride
+		netUp = 108, netForward = 50, netGrace = 1.8, -- the net under a gap throws you back up, for one hit
 		wriggleAfter = 0.55, wriggleUp = 24, wriggleTurn = 9, wriggleEvery = 1.0,
 		noProgress = 5, stopSpeed = 4, stopTime = 1.5, maxTime = 120,
 		stamina = 3, staminaRefill = 0.35,

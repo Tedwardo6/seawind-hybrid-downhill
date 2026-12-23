@@ -64,6 +64,46 @@ function R.share(job)
 	local b = 0; for _, a in ipairs(means) do b += (a - all) ^ 2 end; b = math.max(0, b / (#means - 1) - within / job.reps)
 	return ("design explains %.0f%% (mean %.0f, luck sd %.0f, animal sd %.0f)"):format(100 * b / (b + within), all, within ^ 0.5, b ^ 0.5)
 end
+-- mean paired difference divided by its standard error; beyond about 2.5 it is unlikely to be luck.
+-- Runs of one animal are alike, so each animal counts once.
+function R.paired(pairsOf, i)
+	local by = {}
+	for k, x in pairs(pairsOf) do if x.lo and x.hi then local b = k:match("^[^/]+"); by[b] = by[b] or {}; table.insert(by[b], x.hi[i] - x.lo[i]) end end
+	local d = {}
+	for _, l in pairs(by) do local a = 0; for _, v in ipairs(l) do a += v end; table.insert(d, a / #l) end
+	local m, v = 0, 0
+	for _, x in ipairs(d) do m += x end; m /= #d
+	for _, x in ipairs(d) do v += (x - m) ^ 2 end
+	return m / math.max(1e-6, (v / (#d - 1) / #d) ^ 0.5)
+end
+-- animals that fit a gate against animals that don't, same luck: n of each, reps rides
+function R.fit(job, kinds, n)
+	local Stats, C = require(game.ReplicatedStorage.HD.Stats), require(game.ReplicatedStorage.HD.Config)
+	local rng, designs, tag = Random.new(job.seed or 5), {}, {}
+	local fits = {fence = function(S) return S.horn == true end, log = function(S) return S.legLen >= C.Ride.legStep end, bramble = function(S) return S.ball or S.back == "shell" end}
+	for _, kind in ipairs(kinds) do
+		local got = {yes = 0, no = 0}
+		for _ = 1, 4000 do
+			local d = Stats.random(rng); local S = Stats.fromDesign(d)
+			local k = fits[kind](S) and "yes" or "no"
+			-- (otherwise unremarkable: it fits none of the other gates and has no wings)
+			local other = S.wing > 0; for q, f in pairs(fits) do if q ~= kind and f(S) then other = true end end
+			if not other and got[k] < n then got[k] += 1; table.insert(designs, d); tag[#designs] = {kind, k, got[k]} end
+			if got.yes >= n and got.no >= n then break end
+		end
+		task.wait()
+	end
+	job.designs = designs; job.reps = job.reps or 10; job.jitter = 2; job.paired = true
+	local rows, by = R.run(job, 800), {}
+	for _, r in ipairs(rows) do local t = tag[tonumber(r[1])]; local a = by[t[1]] or {yes = {}, no = {}, pair = {}}; by[t[1]] = a
+		table.insert(a[t[2]], tonumber(r[4])); local k = t[3] .. "/" .. r[2]; a.pair[k] = a.pair[k] or {}; a.pair[k][t[2]] = tonumber(r[4]) end
+	local out = {}
+	for _, kind in ipairs(kinds) do local a, w, c = by[kind], 0, 0
+		for _, x in pairs(a.pair) do if x.yes and x.no then c += 1; if x.yes > x.no then w += 1 elseif x.yes == x.no then w += 0.5 end end end
+		local y, m = R.pct(a.yes, 0.5), R.pct(a.no, 0.5)
+		table.insert(out, ("%s: fits %d, does not %d (%+.0f%%), wins %.0f%% of %d pairs"):format(kind, y, m, 100 * (y / m - 1), 100 * w / c, c)) end
+	return table.concat(out, "\n")
+end
 -- swap one part at a time on the same animals with the same luck; smallest against largest
 function R.swap(job, bases, slots)
 	local Stats = require(game.ReplicatedStorage.HD.Stats)
@@ -98,10 +138,12 @@ function R.swap(job, bases, slots)
 		local t = tag[tonumber(r[1])]; local k = t[1]
 		acc[k] = acc[k] or {lo = {0, 0, 0, 0}, hi = {0, 0, 0, 0}}
 		local a = acc[k][t[2]]
+		acc[k].pair = acc[k].pair or {}
+		local pk = t[3] .. "/" .. r[2]; acc[k].pair[pk] = acc[k].pair[pk] or {}; acc[k].pair[pk][t[2]] = {tonumber(r[4]), tonumber(r[6]), tonumber(r[7])}
 		a[1] += tonumber(r[4]); a[2] += tonumber(r[6]); a[3] += tonumber(r[7]); a[4] += 1
 	end
 	for _, slot in ipairs(slots) do local a = acc[slot]; local l, h = a.lo, a.hi
-		table.insert(out, ("%s: distance %.0f -> %.0f (%+.0f%%), air %.1f -> %.1f, spins %.1f -> %.1f"):format(slot, l[1] / l[4], h[1] / h[4], 100 * (h[1] / l[1] - 1), l[2] / l[4], h[2] / h[4], l[3] / l[4], h[3] / h[4]))
+		table.insert(out, ("%s: distance %.0f -> %.0f (%+.0f%%), air %.1f -> %.1f, spins %.1f -> %.1f | paired difference / standard error: distance %.1f, air %.1f, spins %.1f"):format(slot, l[1] / l[4], h[1] / h[4], 100 * (h[1] / l[1] - 1), l[2] / l[4], h[2] / h[4], l[3] / l[4], h[3] / h[4], R.paired(a.pair, 1), R.paired(a.pair, 2), R.paired(a.pair, 3)))
 	end
 	return table.concat(out, "\n")
 end

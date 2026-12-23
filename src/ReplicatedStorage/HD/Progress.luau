@@ -4,13 +4,13 @@ local Config = require(script.Parent.Config)
 local Stats = require(script.Parent.Stats)
 local P = {}
 P.Zones = {"Backyard", "Farm", "Forest"}
-P.Upgrades = {"launch", "tough", "stamina"}
+P.Upgrades = {"launch", "tough", "repair"}
 P.VERSION = 1
 
 function P.defaults()
 	return {
 		v = P.VERSION, slots = {table.clone(Config.Start.design), table.clone(Config.Start.slot2), table.clone(Config.Start.slot3)}, slot = 1,
-		best = 0, coins = 0, zone = 1, parts = {}, up = {launch = 0, tough = 0, stamina = 0}, runs = 0, step = 0, daily = {day = 0, best = 0}, receipts = {},
+		best = 0, coins = 0, zone = 1, parts = {}, up = {launch = 0, tough = 0, repair = 0}, runs = 0, step = 0, daily = {day = 0, best = 0}, receipts = {}, funnel = 0,
 	}
 end
 -- add what an older save is missing; never touch what is there
@@ -98,14 +98,29 @@ end
 -- what the ride gets; plain = the daily hill, where upgrades are switched off
 function P.boost(data, plain)
 	local U, out = Config.Upgrade, {}
-	for _, k in ipairs(P.Upgrades) do
+	for _, k in ipairs({"launch", "tough"}) do
 		local lv = (Config.Features.Upgrades and not plain) and data.up[k] or 0
 		local base = Config.Features.Upgrades and U[k][1] or 1
 		if plain then base = 1 end
 		out[k] = base + U[k][2] * lv
 	end
-	out.hits = 0
-	if Config.Features.Upgrades and not plain then out.hits = U.hitsAtStart + math.floor(data.up.tough / U.levelsPerHit) end
+	out.hits, out.shield, out.repair = 0, 0, 0
+	if Config.Features.Upgrades and not plain then out.hits = U.hitsAtStart + math.floor(data.up.tough / U.levelsPerHit)
+		out.shield = U.shield * data.up.launch
+		if data.up.repair > 0 then out.repair = U.repairFrom - U.repairPer * (data.up.repair - 1) end
+	end
+	return out
+end
+-- settle a finished, accepted run on the daily hill: coins and today's best, no zones and no parts
+function P.settleDaily(data, dist, length, day)
+	data.runs += 1
+	if day > data.daily.day then data.daily = {day = day, best = 0} end
+	local mine = day == data.daily.day
+	local out = {zone = P.zoneAt(length, dist), parts = {}, coins = 0, isBest = mine and dist > data.daily.best}
+	if out.isBest then data.daily.best = dist end
+	if Config.Features.Coins then out.coins = P.coins(dist, out.zone) end
+	data.coins += out.coins
+	data.step = math.max(data.step, math.min(data.runs, 2))
 	return out
 end
 -- settle a finished, accepted run on the main hill

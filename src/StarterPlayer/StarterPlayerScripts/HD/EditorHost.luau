@@ -40,7 +40,8 @@ function Host.new(player, api, getState)
 	ctx.closePanels = function() end
 	local nid = 0
 	ctx.Hud = {toast = function(t) nid += 1; local id = nid; note.Text = t; note.Visible = true; task.delay(2, function() if id == nid then note.Visible = false end end) end}
-	ctx.owns = function(id, slot) return Progress.owns(getState(), id, slot) end
+	ctx.owns = function(id, slot) return Progress.owns(getState(), id, slot) or getState().dailyPart == slot .. ":" .. id end
+	ctx.lock = function(id) local z = Progress.animalZone(id); return z > getState().zone and "Reach the " .. Progress.Zones[z] or "Ride to win it" end
 	ctx.slot = function() return getState().slot end
 	ctx.current = function() local s = getState(); return s.slots[s.slot] end
 	ctx.labels = function(ids) local S = Stats.fromDesign(ids); local l = Stats.labels(S); l.Lane = Host.lane(S); return l end
@@ -50,8 +51,12 @@ function Host.new(player, api, getState)
 		return ok, why
 	end
 	ctx.setSlot = function(n, ids) -- keep what is on the pedestal, then switch
-		if ids.body then local out = {}; for k, d in pairs(ids) do out[k] = d.a end; ctx.apply(out) end
-		if api.call:InvokeServer("slot", n) then getState().slot = n end
+		if ids.body then local out = {}; for k, d in pairs(ids) do out[k] = d.a end
+			local ok, why = ctx.apply(out)
+			if not ok then ctx.Hud.toast(why or "Couldn't switch", "warn") return false end
+		end
+		if api.call:InvokeServer("slot", n) then getState().slot = n return true end
+		ctx.Hud.toast("Couldn't switch", "warn") return false
 	end
 	ctx.opened = function(on) gui.Enabled = on; api.setEditing(on) end
 	Editor.init(ctx)
@@ -59,6 +64,11 @@ function Host.new(player, api, getState)
 	function Host.open(slot)
 		ctx.startSlot = slot
 		ctx.panels.DesignScreen.open()
+		if #api.newParts > 0 then
+			for _, k in ipairs(api.newParts) do ctx.dev.markNew(k:match(":(.+)$")) end
+			api.newParts = {}
+			ctx.dev.refresh()
+		end
 	end
 	function Host.close() ctx.panels.DesignScreen.close() end
 	return Host

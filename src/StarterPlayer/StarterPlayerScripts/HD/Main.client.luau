@@ -12,10 +12,23 @@ local View, Input = require(script.Parent.RigView), require(script.Parent.Input)
 local player = Players.LocalPlayer
 local call, event = net:WaitForChild("Call"), net:WaitForChild("Event")
 
-local hill = workspace:WaitForChild("HDHill")
-while not hill:GetAttribute("Ready") do task.wait() end
-local path = Path.generate(Config.Hill, hill:GetAttribute("Seed"))
-Ride.setHill(hill)
+local Progress = require(HD.Progress)
+-- the hill this player is on: the main one or the hill of the day
+local path, fenceParts, trackName = nil, {}, nil
+local function setTrack(name)
+	if trackName == name then return end
+	local hill = workspace:WaitForChild(name)
+	while not hill:GetAttribute("Ready") do task.wait() end
+	local H = table.clone(Config.Hill); H.originX = hill:GetAttribute("OriginX")
+	local function count() local n = 0; for _, f in ipairs(hill:GetChildren()) do n += #f:GetChildren() end return n end
+	while count() < hill:GetAttribute("Pieces") do task.wait() end
+	path = Path.generate(H, hill:GetAttribute("Seed"))
+	fenceParts = {}
+	for _, p in ipairs(hill.Gates:GetChildren()) do if p.Name == "fence" then local id = p:GetAttribute("Id"); fenceParts[id] = fenceParts[id] or {}; table.insert(fenceParts[id], p) end end
+	Ride.setHill(hill)
+	trackName = name
+end
+setTrack("HDHill")
 local rigs = workspace:WaitForChild("HDRigs")
 
 -- screen ---------------------------------------------------------------------------------------------------------------
@@ -25,6 +38,15 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local input = Input.new(gui, K)
 local hud = K.new("Frame", gui, {Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5})
 local scale = K.new("UIScale", hud, {})
+-- a thumb needs about 44 pixels: grow the unseen touch area of any smaller button (56 units is 44 pixels on a small phone)
+hud.DescendantAdded:Connect(function(h)
+	if h.Name ~= "Hit" or not h:IsA("GuiButton") then return end
+	task.defer(function()
+		local b = h.Parent; if not b then return end
+		h.AnchorPoint = Vector2.new(0.5, 0.5); h.Position = UDim2.fromScale(0.5, 0.5)
+		h.Size = UDim2.new(1, math.max(0, 56 - b.Size.X.Offset), 1, math.max(0, 56 - b.Size.Y.Offset))
+	end)
+end)
 local function fit()
 	local v = workspace.CurrentCamera.ViewportSize
 	scale.Scale = math.clamp(math.min(v.X / 844, v.Y / 390), 0.72, 1.7)
@@ -37,6 +59,7 @@ local bestText = K.label(hud, "", {Name = "Best", Size = UDim2.fromOffset(220, 2
 local line = K.label(hud, "", {Name = "Line", Size = UDim2.fromOffset(520, 50), Position = UDim2.fromScale(0.5, 0.3), AnchorPoint = Vector2.new(0.5, 0.5), StrokeThickness = 4, Visible = false})
 local newBest = K.label(hud, "NEW BEST!", {Name = "NewBest", Size = UDim2.fromOffset(300, 34), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), StrokeThickness = 4, TextColor3 = C.yellow, Visible = false})
 local cheer = K.label(hud, "", {Name = "Cheer", Size = UDim2.fromOffset(300, 40), Position = UDim2.fromScale(0.5, 0.26), AnchorPoint = Vector2.new(0.5, 0.5), StrokeThickness = 4, TextColor3 = C.yellow, Visible = false})
+local cheerId = 0
 local again, change, launch, edit, action, toggle
 
 -- state ----------------------------------------------------------------------------------------------------------------
@@ -47,10 +70,16 @@ local state = nil -- the server's last word: slots, slot, step, coins, upgrades
 local editing, gift = false, nil
 local phase = "wait" -- wait, ready, ride, done
 local shake, fov, camCF, endAt = 0, 70, nil, 0
-local api = {onEdit = Instance.new("BindableEvent"), log = {}}
+local api = {log = {}, newParts = {}}
 
+-- Roblox's chat window and player list swallow taps in the top corners: away while riding and editing
+local function corners()
+	local on = not editing and phase ~= "ride"
+	for _, k in ipairs({Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList}) do pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(k, on) end) end
+end
 local function setPhase(p)
 	phase = p
+	corners()
 	-- a new player sees one button at a time: LAUNCH, then GO AGAIN, and CHANGE after the second run
 	local open = state ~= nil and (state.step >= 2 or gift ~= nil)
 	launch.root.Visible = p == "ready"; edit.root.Visible = p == "ready" and open
@@ -69,7 +98,7 @@ local function popFx(v, slot, vel, max) if v:pop(slot, max, vel) > 0 then K.soun
 
 local function toRamp()
 	if not me then return end
-	me.park = nil
+	me.park = nil; me.fell = nil; me.lastP = nil
 	me.view:restore()
 	me.st.opts.control = control
 	if state then for k, v in pairs(state.boost) do me.st.opts[k] = v end end
@@ -91,6 +120,7 @@ local function crashed(e)
 	lastCause = e.cause
 	line.Text = Ride.LINES[e.cause] or "Splat!"
 	distText.Text = ("%d"):format(math.floor(e.dist))
+	cheerId += 1; cheer.Visible = false
 	setPhase("done") -- the button is live from this very moment
 	event:FireServer("end", e.cause)
 	if e.cause == "finish" then K.sound("wow") else
@@ -103,7 +133,7 @@ again = K.button(hud, {name = "Again", text = "GO AGAIN", size = UDim2.fromOffse
 change = K.button(hud, {name = "Change", text = "CHANGE SOMETHING", color = C.blue, size = UDim2.fromOffset(210, 54), position = UDim2.new(0.5, 130, 1, -28), anchor = Vector2.new(0, 1), onClick = function() toRamp(); api.openEditor(gift and gift:match("^[^:]+") or Ride.BLAME[lastCause or ""]) end})
 launch = K.button(hud, {name = "Launch", text = "LAUNCH!", size = UDim2.fromOffset(260, 86), position = UDim2.new(0.5, 0, 1, -28), anchor = Vector2.new(0.5, 1), onClick = go})
 edit = K.button(hud, {name = "Edit", text = "EDIT", color = C.blue, size = UDim2.fromOffset(130, 58), position = UDim2.new(0.5, 146, 1, -28), anchor = Vector2.new(0, 1), onClick = function() api.openEditor(nil) end})
-toggle = K.button(hud, {name = "Controls", text = "CONTROLS: B", color = C.grey, plain = true, size = UDim2.fromOffset(130, 48), position = UDim2.new(1, -16, 0, 60), anchor = Vector2.new(1, 0), onClick = function(b)
+toggle = K.button(hud, {name = "Controls", text = "CONTROLS: B", color = C.grey, plain = true, size = UDim2.fromOffset(122, 46), position = UDim2.new(1, -14, 1, -28), anchor = Vector2.new(1, 1), onClick = function(b)
 	control = control == "A" and "B" or "A"; b.setText("CONTROLS: " .. control)
 end})
 action = K.button(hud, {name = "Action", text = "HOP", color = C.orange, size = UDim2.fromOffset(112, 112), radius = 56, textScale = 0.34, position = UDim2.new(1, -26, 1, -26), anchor = Vector2.new(1, 1)})
@@ -121,6 +151,8 @@ local function addRig(rig)
 	local want = 1 + #v.S.legs + (v.S.head and 1 or 0) + (v.S.tail and 1 or 0) + (v.S.headAcc and 1 or 0) + (v.S.backAcc and 1 or 0)
 	while #rig:GetChildren() < want and rig.Parent do task.wait() end
 	if own then
+		setTrack(rig:GetAttribute("Track"))
+		if not rig.Parent then return end
 		me = {rig = rig, view = v, st = Ride.new(rig, path, v.S, {control = control, off = rig:GetAttribute("Lane")})}
 		toRamp()
 	else
@@ -140,10 +172,7 @@ rigs.ChildRemoved:Connect(function(rig)
 	if me and me.rig == rig then me = nil end
 end)
 
-local fenceParts = {}
-for _, p in ipairs(hill.Gates:GetChildren()) do if p.Name == "fence" then local id = p:GetAttribute("Id"); fenceParts[id] = fenceParts[id] or {}; table.insert(fenceParts[id], p) end end
 local CHEER = {rock = {action = "SMASH!"}, fence = {part = "HORNS!", action = "SMASH!"}, log = {part = "LONG LEGS!", action = "SMASH!"}, bramble = {part = "TOUGH!", action = "TUCKED!"}}
-local cheerId = 0
 local function gate(e)
 	if e.kind == "fence" and e.by ~= "over" then
 		K.sound("smashWood", 0.6)
@@ -157,32 +186,53 @@ local function gate(e)
 		end
 	end
 	local word = e.by == "over" and "OVER IT!" or e.by and CHEER[e.kind][e.by]
-	if word then
-		cheerId += 1; local id = cheerId
-		cheer.Text = word; cheer.Visible = true
-		K.sound("sparkleRise", 0.3)
-		task.delay(0.9, function() if cheerId == id then cheer.Visible = false end end)
-	end
+	if word then api.cheer(word) end
+end
+function api.cheer(word, t)
+	cheerId += 1; local id = cheerId
+	cheer.Text = word; cheer.Visible = true
+	K.sound("sparkleRise", 0.3)
+	task.delay(t or 0.9, function() if cheerId == id then cheer.Visible = false end end)
 end
 
 RunService.PreSimulation:Connect(function(dt)
 	if not me or not me.rig.Parent then return end
 	local st = me.st
-	if phase == "done" then -- let the wreck tumble for a moment, then park it: left alone it rolls off the hill and out of the world
+	if phase == "done" then -- the wreck tumbles, slows to a stop on the hill, and is parked so it can't leave the world
 		local root = me.rig.PrimaryPart
-		local _, _, _, ground = path:project(root.Position)
-		if not me.park and (os.clock() - endAt > 3 or root.Position.Y < ground - 60) then me.park = root.CFrame end
+		local _, off, _, ground = path:project(root.Position)
+		local fell = root.Position.Y < ground - 12 or math.abs(off) > path.H.edge + 6
+		if fell then me.fell = me.fell or me.lastP or root.Position -- the camera stays on the hill and watches it drop
+		elseif not me.fell then
+			me.lastP = root.Position
+			if os.clock() - endAt > 0.35 then local k = math.exp(-dt * 3.5); root.AssemblyLinearVelocity *= k; root.AssemblyAngularVelocity *= k end
+		end
+		if not me.park and ((not me.fell and os.clock() - endAt > 3) or root.Position.Y < ground - 400) then me.park = root.CFrame end
 		if me.park then root.CFrame = me.park; root.AssemblyLinearVelocity = Vector3.zero; root.AssemblyAngularVelocity = Vector3.zero end
 	end
 	local i = phase == "ride" and (input.auto and input.auto(st) or input.read(dt)) or {steer = 0, action = false}
 	for _, e in ipairs(Ride.step(st, i, dt)) do
 		if e.type == "pop" then event:FireServer("pop", e.slot); popFx(me.view, e.slot, st.pv, 12); shake = math.max(shake, 0.7); K.sound("hit", 0.4, 1.2)
 		elseif e.type == "gate" then gate(e)
+		elseif e.type == "bump" then shake = math.max(shake, 0.5); K.sound("thud", 0.4)
+		elseif e.type == "shield" then K.sound("ping", 0.5); shake = math.max(shake, 0.4); api.cheer("PROTECTED!", 0.6)
+		elseif e.type == "repair" then K.sound("shimmer", 0.5); if e.slot then me.view:heal(e.slot, st.popped.headAcc) end; api.cheer("GOOD AS NEW!")
+		elseif e.type == "net" then K.sound("wow", 0.5); api.cheer("BOING!")
 		elseif e.type == "action" then me.view.act = 0.5; K.sound(e.kind == "flap" and "drop" or "shove", 0.4, 1.3)
 		elseif e.type == "end" then table.insert(api.log, e); crashed(e) end
 	end
 end)
 
+-- rolling or sliding loop, silent until Config.Sounds has an id
+local loop
+local function rideSound(st, speed)
+	local id = Config.Sounds[me.view.S.ball and "roll" or "slide"]
+	if id == "" then return end
+	if not loop then loop = Instance.new("Sound"); loop.Name = "HDLoop"; loop.Looped = true; loop.Parent = game:GetService("SoundService") end
+	if loop.SoundId ~= id then loop.SoundId = id; loop:Play() end
+	loop.Volume = (phase == "ride" and st.grounded) and math.clamp(speed / 300, 0, 0.35) * K.Volume or 0
+	loop.PlaybackSpeed = 0.7 + math.clamp(speed / 200, 0, 0.8)
+end
 -- camera: behind and above, always looking down the hill, never rolling with the animal
 RunService.RenderStepped:Connect(function(dt)
 	for rig, v in pairs(views) do
@@ -196,11 +246,12 @@ RunService.RenderStepped:Connect(function(dt)
 	local cam = workspace.CurrentCamera
 	cam.CameraType = Enum.CameraType.Scriptable
 	local st = me.st
-	local p = me.view.root.Position
+	local p = phase == "done" and me.fell or me.view.root.Position
 	local _, _, f = path:project(p)
 	local flat = Vector3.new(f.X, 0, f.Z).Unit
 	local sp = st.phase == "ride" and me.view.root.AssemblyLinearVelocity.Magnitude or 0
 	local size = math.clamp(me.view.S.radius, 1.4, 4)
+	rideSound(st, sp)
 	local want
 	if phase == "ready" or phase == "wait" then
 		local a = math.rad(28)
@@ -210,7 +261,7 @@ RunService.RenderStepped:Connect(function(dt)
 		want = CFrame.lookAt(p - flat * (13 + size * 3.4) + Vector3.new(0, 7 + size * 1.5, 0), p + flat * 18 - Vector3.new(0, 7, 0))
 	end
 	if camCF then
-		local k = 1 - math.exp(-dt * (phase == "done" and 3 or 14))
+		local k = 1 - math.exp(-dt * (phase == "done" and 6 or 14))
 		camCF = CFrame.new(camCF.Position:Lerp(want.Position, phase == "ride" and 1 - math.exp(-dt * 22) or k)) * camCF.Rotation:Lerp(want.Rotation, k)
 	else camCF = want end
 	fov += ((70 + math.clamp(sp / 140, 0, 1) * 18) - fov) * math.min(1, dt * 4)
@@ -238,24 +289,28 @@ event.OnClientEvent:Connect(function(name, r)
 		bestText.Text = best > 0 and ("BEST %d"):format(math.floor(best)) or ""
 		if r.isBest and phase == "done" then newBest.Visible = true; K.sound("sparkleRise", 0.4) end
 		api.lastResult = r
-		if #r.parts > 0 then gift = r.parts[1]; if api.markNew then for _, k in ipairs(r.parts) do api.markNew(k) end end; setPhase(phase) end
+		if #r.parts > 0 then gift = r.parts[1]; for _, k in ipairs(r.parts) do table.insert(api.newParts, k) end; setPhase(phase) end
 		if api.onResult then api.onResult(r) end
 	end
 end)
+api.hud, api.call, api.event = hud, call, event
+api.get = function() return me, phase, control, input end
+api.path = function() return path, trackName end
+function api.state() return state end
+require(script.Parent.Meta).new(player, api)
 setPhase("wait")
 for _, r in ipairs(rigs:GetChildren()) do task.spawn(addRig, r) end
 
 -- hooks for Studio tests and for the editor
 api.go, api.toRamp, api.call = go, toRamp, call
-api.get = function() return me, phase, control, input end
 function api.setDesign(d) return call:InvokeServer("design", d) end
 shared.HDRide = api
-api.hud = hud
-function api.state() return state end
-function api.setEditing(on) editing = on; api.cameraOff = on; hud.Visible = not on; camCF = nil end
+task.spawn(function() local s = call:InvokeServer("hello"); if s and not state then state = s; setPhase(phase); if api.onState then api.onState(s) end end end)
+function api.setEditing(on) editing = on; corners(); api.cameraOff = on; hud.Visible = not on; camCF = nil end
 local host
 function api.openEditor(slot)
 	if editing or not state then return end
+	event:FireServer("editor")
 	if phase ~= "ready" then toRamp() end
 	if not host then host = require(script.Parent.EditorHost).new(player, api, function() return state end); api.host = host end
 	gift = nil
