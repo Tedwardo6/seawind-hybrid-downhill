@@ -1,6 +1,6 @@
 # Build plan for the full game
 
-Order of work, with a test for each task. Written 2026-12-23 from `PROJECT.md`. `STATUS.md` on the builder's branch says what is built. All but task 19 have a first version. [The third review](../research/ride-review-3.md) says which have passed.
+Order of work, with a test for each task. Written 2026-12-23 from `PROJECT.md`. `STATUS.md` on the builder's branch says what is built. All but task 19 have a first version, and 7 of 19 pass. [The third review](../research/ride-review-3.md) says which have passed.
 
 | # | Task | Needs | File |
 |---|---|---|---|

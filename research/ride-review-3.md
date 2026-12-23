@@ -1,5 +1,7 @@
 # Review three: the full loop, 2026-12-23
 
+**The fixes were checked at `1683c8a`. See section 5** for what changed since, including the task count.
+
 Reviewed `physics/toy` at `fc14b5b` (LAB version 35): the code by reading it, the 300-ride table by recalculating it. **Nothing was run in Studio for this review.** "Likely" marks what only Studio can prove.
 
 **Verdict:** the loop is complete enough for Ted to play. Fix the five items in section 2 first, because the first one hides the upgrades from most players.
@@ -86,3 +88,20 @@ Judged by each task's own pass check, using what the builder wrote down. **5 pas
 6. The roll and slide sounds.
 
 **Order:** section 2, then Forest, then one benchmark, then the missing checks in section 3.
+
+## 5. Check of the fixes, `1683c8a`
+
+Read in the code, not run in Studio. **All five fixes in section 2 are in and right**, as are the ram change, the finish line goal and the daily hill note.
+
+Two small bugs came with them:
+
+1. **The upgrade window shuts after every purchase on the crash screen.** The server's answer calls `setPhase("done")`, and `api.onPhase` closes the window for any phase but the ramp (`Meta.luau:147`). Close it only when the phase really changes.
+2. **On a gamepad, the chosen button jumps to Launch power after every purchase**, because `setPhase` calls `focus()`, which picks the first Buy button. Pressing A twice on Toughness buys Toughness, then Launch. Leave the choice alone while it is still a visible button in the open window.
+
+One older bug I missed: **a new player who reaches Farm on ride one never gets its two parts.** The first ride gives nothing by design, but it does mark Farm as reached, so the reward never comes. That is about one new player in three. Give the two parts after ride two, along with the first gift.
+
+Still open from section 2: animals missing from `Animals.list`, and zones that shift when an animal is added.
+
+**Tasks now: 7 passed, 11 partly done, 1 not done.** Zones (11) pass: the best tenth in one zone shares 3, 0 and 2 of 8 animals with the best tenth in another. Analytics (17) pass in Studio, with the dashboard unverified. The 30-animal drop and midnight are done, but tasks 3 and 14 still lack the settling time and the 14 days in a row.
+
+**Pacing:** I reran the model on both new tables and got the builder's figures, 12 and 17 minutes.
