@@ -52,4 +52,57 @@ function R.text(rows, hits)
 	end
 	return table.concat(o, "\n")
 end
+-- how much of the distance is the animal and how much is luck: n animals, reps runs each
+function R.share(job)
+	job.n = job.n or 24; job.reps = job.reps or 5; job.jitter = 2
+	local rows = R.run(job, 290)
+	local g = {}
+	for _, r in ipairs(rows) do g[r[1]] = g[r[1]] or {}; table.insert(g[r[1]], tonumber(r[4])) end
+	local within, means, all, k = 0, {}, 0, 0
+	for _, t in pairs(g) do local a = 0; for _, v in ipairs(t) do a += v end; a /= #t; for _, v in ipairs(t) do within += (v - a) ^ 2 end; table.insert(means, a); all += a; k += #t - 1 end
+	all /= #means; within /= k
+	local b = 0; for _, a in ipairs(means) do b += (a - all) ^ 2 end; b = math.max(0, b / (#means - 1) - within / job.reps)
+	return ("design explains %.0f%% (mean %.0f, luck sd %.0f, animal sd %.0f)"):format(100 * b / (b + within), all, within ^ 0.5, b ^ 0.5)
+end
+-- swap one part at a time on the same animals with the same luck; smallest against largest
+function R.swap(job, bases, slots)
+	local Stats = require(game.ReplicatedStorage.HD.Stats)
+	local P, rng = Stats.pool(), Random.new(job.seed or 9)
+	local base = {}
+	for i = 1, bases do base[i] = Stats.random(rng, 0) end
+	local val = {body = function(S) return S.mass end, head = function(S) return S.nose end, legs = function(S) return S.legLen end, tail = function(S) return S.tailLen end}
+	local out = {}
+	local designs, tag = {}, {}
+	for _, slot in ipairs(slots) do
+		for i, b in ipairs(base) do
+			local lo, hi
+			if val[slot] then
+				local list = {}
+				for _, id in ipairs(P[slot]) do local d = table.clone(b); d[slot] = id; table.insert(list, {id, val[slot](Stats.fromDesign(d))}) end
+				table.sort(list, function(x, y) return x[2] < y[2] end)
+				lo, hi = list[4][1], list[#list - 3][1] -- (near the ends, not the freaks)
+			elseif slot == "headAcc" then local h = {}; for _, id in ipairs(P.headAcc) do local d = table.clone(b); d.headAcc = id; if Stats.fromDesign(d).horn then table.insert(h, id) end end; hi = h[rng:NextInteger(1, #h)]
+			else
+				local kind = slot == "shell" and "shell" or "wings"
+				local h = {}; for _, id in ipairs(P.backAcc) do local d = table.clone(b); d.backAcc = id; if Stats.fromDesign(d).back == kind then table.insert(h, id) end end; hi = h[rng:NextInteger(1, #h)]
+			end
+			local key = (slot == "shell" or slot == "wings") and "backAcc" or slot
+			for side, id in pairs({lo = lo or false, hi = hi}) do local d = table.clone(b); d[key] = id or nil; table.insert(designs, d); tag[#designs] = {slot, side, i} end
+			task.wait()
+		end
+	end
+	job.designs = designs; job.reps = job.reps or 6; job.jitter = 2; job.paired = true
+	local rows = R.run(job, 800)
+	local acc = {}
+	for _, r in ipairs(rows) do
+		local t = tag[tonumber(r[1])]; local k = t[1]
+		acc[k] = acc[k] or {lo = {0, 0, 0, 0}, hi = {0, 0, 0, 0}}
+		local a = acc[k][t[2]]
+		a[1] += tonumber(r[4]); a[2] += tonumber(r[6]); a[3] += tonumber(r[7]); a[4] += 1
+	end
+	for _, slot in ipairs(slots) do local a = acc[slot]; local l, h = a.lo, a.hi
+		table.insert(out, ("%s: distance %.0f -> %.0f (%+.0f%%), air %.1f -> %.1f, spins %.1f -> %.1f"):format(slot, l[1] / l[4], h[1] / h[4], 100 * (h[1] / l[1] - 1), l[2] / l[4], h[2] / h[4], l[3] / l[4], h[3] / h[4]))
+	end
+	return table.concat(out, "\n")
+end
 return R

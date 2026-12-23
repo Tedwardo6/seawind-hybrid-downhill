@@ -1,60 +1,60 @@
-# Ride benchmark, 2026-12-23
+# Ride benchmark, 2026-12-23 (second version, after the ride review)
 
 Every row is one random hybrid riding the real hill in a LAB playtest, on the server, using the same `Ride.step` a player uses.
 Raw rows: `ride-benchmark.csv` (300 hybrids, seed 202, hill seed 7, settings as in `src/ReplicatedStorage/HD/Config.luau`).
+The first version of this file and table is in commit be882f3.
 
-## Test drivers
+The **human** test driver decides about three times a second, aims badly, does something random 15% of the time, and presses the action button about two times in three when it would help. It is a guess at a casual player, not measured from people. The start control is B (steer plus one button).
 
-- **human**: decides about three times a second, aims badly, and 15% of the time does something random. A guess at a casual player, not measured from people.
-- **player**: steers around the next hazard every frame. Close to an ideal driver, so its distances are optimistic.
-
-Steering only (control A) unless stated.
-
-## Final run: 300 hybrids, human driver
+## 300 random hybrids
 
 | | 10% | middle | 90% | longest |
 |---|---|---|---|---|
-| Distance (studs) | 1,173 | 3,767 | 5,789 | 5,790 (the end) |
-| Time (seconds) | 11 | 35 | 56 | 78 |
+| Distance (studs) | 1,206 | 2,222 | 2,875 | 6,642 |
+| Time (seconds) | 12 | 21 | 32 | 62 |
 
-- Average speed 102 studs a second. 34 of 300 reached the end. None exploded and none stopped under 150 studs.
-- Ended by: rock 138, tumble 51, finish 34, fence 31, bump 23, tree 16, legs 4, gap 1, landing 1, log 1.
-- No single part dominates. Among the 30 longest rides, the most common part appeared 3 times. ("No accessory" is more common, because about half of all hybrids have none.)
-- Strong-looking parts, 8 to 10 samples each, so treat as hints: dolphin head (middle 5,671), seal body (5,456), scorpion legs (5,392). Weak-looking: bat legs (1,176), octopus body (2,027).
+- Average speed 101 studs a second. Nobody reached the end of the 7,000-stud hill. None exploded, none stopped under 150 studs.
+- Ended by: log 58, fence 51, brambles 43, tumble 42, gap 37, rock 28, bump 20, legs 7, edge 7, head 5, tree 2.
+- Among the 30 longest rides, no part appears more than 4 times (kraken body, bat legs).
 
-## Other hills (100 hybrids each, human driver, seed 101)
+## Swapping one part at a time
 
-| Hill seed | 10% | middle | 90% | finished |
-|---|---|---|---|---|
-| 7 | 1,991 | 4,197 | 5,789 | 19 |
-| 21 | 1,515 | 2,983 | 5,702 | 8 |
-| 5 | 1,583 | 2,559 | 5,601 | 9 |
+8 base animals, 6 runs each side, same luck on both sides. Small part against large part (head by weight, legs and tail by length, body by weight), or without against with.
 
-## Same animal, five runs (24 hybrids, start shifted up to 2 studs)
-
-| Driver | Average | Spread between runs of one animal | Spread between animals |
+| Slot | Distance | Air time | Rotations |
 |---|---|---|---|
-| player | 5,147 | 724 | 810 |
-| human | 4,069 | 1,275 | 1,001 |
+| Body | 0% | 0% | -30% |
+| Head | +6% | +40% | +70% |
+| Legs | +21% | +57% | +24% |
+| Tail | +4% | 0% | -19% |
+| Horns | +15% | 0% | +3% |
+| Wings | +7% | +155% | -2% |
+| Shell | +12% | +15% | +7% |
 
-With a clumsy driver, luck and steering matter more than the design. With a good driver the two are about equal. That is the main weakness of the ride today.
+The aim was at least 15% in distance, air time or rotations. Every slot reaches it, the shell only just. This ran before the last change to the long gaps (below).
 
-## Steering only (A) against steering plus a button (B)
+## Does the design decide how far you go?
 
-40 hybrids, 2 runs each, human driver. A: middle 2,937. B: middle 2,026.
-The B test driver presses the button on a fixed one-second rhythm and ignores what is ahead, so this shows that blind pressing hurts. It does not show which control is better. A person has to try both.
+- 24 animals, 5 runs each: the design explains **34%** of the distance, up from about 29%. The aim was 50%, so this is **not met**: luck and steering still decide more than the animal.
+- `tools/ride_check.py` on the 300 rides: only legs stand clearly above chance (p = 0.02), back extras are close (p = 0.09), the other four do not. The aim was four of six, so this is **not met** either.
+- With about four rides per part, that check misses small effects. The swap test is the more sensitive one.
 
-## Changed because of these runs
+## Changed since the first version
 
-- Balls had too much friction and stopped: body friction 0.5 to 0.18. Ball bodies now ride about as far as others.
-- Shells were too strong: toughness bonus 1.35 to 1.12.
-- Logs stacked near 2,000 studs ended about half of all runs. Now at least 260 studs apart, and upright legs step over them.
-- Nothing is placed within 130 studs after a bump.
-- One rock hit ended most runs. The run-ending hit strength went from 78 to 96, so a first hit more often costs a part.
+1. The test driver uses the action button with some sense.
+2. Wings are measured open. Folded wings had been measured before.
+3. Balance changes self-righting, and a heavy head pulls the nose down in the air.
+4. Every 400 studs or so there is a three-lane choice: fences (horns pass), logs (long legs pass), brambles (balls and shells pass). The action button can clear some of them.
+5. Half the gaps have no boost strip. They are longer and drop further.
+6. Wide animals have more drag for their weight.
+7. Landings on the feet get a higher limit (64 against 52), and legs and open wings soften them.
+8. A ride ends on the third hit. One rock no longer ends it unless the hit is extreme. The review suggested the second hit; with three the middle ride is 2,222 studs in 21 seconds, inside the plan's 15 to 35 seconds. With two it would be 1,462.
+9. The server refuses rides more than 150 studs up, off the side, or faster than 220 studs a second on average.
+
+One fault found on the way: the first long gap (2,800 studs) stopped 64 of 300 rides and almost nobody passed it. The far side is lower now, and gaps end 37.
 
 ## Not done
 
-- An earlier 400-hybrid run used older settings and is left out here.
-- No swapping of single parts on the best 20 animals, no 40-design control comparison, no 30-rig drop test, no separate ball test.
+- No 30-rig drop test and no separate ball test.
 - No phone, no second player, no real person. Nobody has judged whether it is fun.
-- Rocks still cause 46% of endings, and the rock near 2,025 alone was hit 77 times.
+- The test driver often dies at the same rock with the same animal, so real spread between runs is probably larger.

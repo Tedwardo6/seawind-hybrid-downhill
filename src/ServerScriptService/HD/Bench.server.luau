@@ -10,8 +10,9 @@ local function run(job)
 	local Config, Path, Hill, Stats, Rig, Ride = require(HD.Config), require(HD.Path), require(HD.Hill), require(HD.Stats), require(HD.Rig), require(HD.Ride)
 	for sec, t in pairs(job.config or {}) do for k, v in pairs(t) do Config[sec][k] = v end end
 	local path = Path.generate(Config.Hill, job.hillSeed)
-	local old = workspace:FindFirstChild("HDHill"); if old then old:Destroy() end
-	local hill = Hill.build(path, workspace)
+	local old = workspace:FindFirstChild("HDHill")
+	local hill = old
+	if not old or old:GetAttribute("Seed") ~= path.seed then if old then old:Destroy() end; hill = Hill.build(path, workspace) end
 	Ride.setHill(hill)
 	local out = SS:FindFirstChild("HD_Results") or Instance.new("Folder"); out.Name = "HD_Results"; out.Parent = SS
 	out:ClearAllChildren()
@@ -20,6 +21,7 @@ local function run(job)
 	if job.designs then for i, d in ipairs(job.designs) do for r = 1, job.reps or 1 do table.insert(queue, {d = d, id = i, rep = r}) end end
 	else for i = 1, job.n do local d = Stats.random(rng); for r = 1, job.reps or 1 do table.insert(queue, {d = d, id = i, rep = r}) end end end
 	for _, q in ipairs(queue) do q.off = (job.jitter or 0) * rng:NextNumber(-1, 1); q.rs = rng:NextInteger(1, 1e6) end
+	if job.paired then for _, q in ipairs(queue) do local r = Random.new(q.rep * 7919 + (job.seed or 1)); q.off = (job.jitter or 0) * r:NextNumber(-1, 1); q.rs = r:NextInteger(1, 1e6) end end -- run k of every design gets the same luck
 	local rows, live, total = {}, {}, #queue
 	local holder = Instance.new("Folder"); holder.Name = "HDBench"; holder.Parent = workspace
 	local function spawnOne()
@@ -29,7 +31,7 @@ local function run(job)
 		local m = Rig.build(S)
 		m.Parent = holder
 		m.PrimaryPart:SetNetworkOwner(nil)
-		local st = Ride.new(m, path, S, {control = job.control or "A", off = q.off, launch = job.launch, tough = job.tough, stamina = job.stamina})
+		local st = Ride.new(m, path, S, {control = job.control or "B", off = q.off, launch = job.launch, tough = job.tough, stamina = job.stamina, hits = job.hits})
 		Ride.launch(st)
 		table.insert(live, {q = q, st = st, rng = Random.new(q.rs), rnd = 0, nextT = 0})
 	end
@@ -42,7 +44,14 @@ local function run(job)
 			elseif bot == "player" then input.steer = Ride.player(st)
 			elseif bot == "human" then input.steer = Ride.human(st, L.rng)
 			elseif bot == "random" then if st.t > L.nextT then L.rnd = L.rng:NextNumber(-1, 1); L.nextT = st.t + 0.5 end; input.steer = L.rnd end
-			if job.act then input.action = (st.t % 1) > 0.5 and st.stamina >= 1 end
+			if st.opts.control ~= "A" then
+				if bot == "player" then input.action = Ride.press(st)
+				elseif bot == "human" then -- notices about two times in three
+					local want = Ride.press(st)
+					if want and not L.want then L.go = L.rng:NextNumber() < 0.67 end
+					L.want = want; input.action = want and L.go == true
+				end
+			end
 			local ok, ev = pcall(Ride.step, st, input, dt)
 			if not ok then warn("HD step", ev); st.phase = "done"; st.cause = "ERROR" end
 			if st.phase == "done" then

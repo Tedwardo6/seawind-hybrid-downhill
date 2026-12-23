@@ -1,0 +1,130 @@
+--!nonstrict
+-- Zones, part unlocks, coins and upgrades as plain functions over a saved-data table. No services, so it can be tested alone.
+local Config = require(script.Parent.Config)
+local Stats = require(script.Parent.Stats)
+local P = {}
+P.Zones = {"Backyard", "Farm", "Forest"}
+P.Upgrades = {"launch", "tough", "stamina"}
+P.VERSION = 1
+
+function P.defaults()
+	return {
+		v = P.VERSION, slots = {table.clone(Config.Start.design), table.clone(Config.Start.slot2), table.clone(Config.Start.slot3)}, slot = 1,
+		best = 0, coins = 0, zone = 1, parts = {}, up = {launch = 0, tough = 0, stamina = 0}, runs = 0, step = 0, daily = {day = 0, best = 0}, receipts = {},
+	}
+end
+-- add what an older save is missing; never touch what is there
+function P.fill(data)
+	local d = P.defaults()
+	for k, v in pairs(d) do if data[k] == nil then data[k] = v end end
+	for k, v in pairs(d.up) do if data.up[k] == nil then data.up[k] = v end end
+	return data
+end
+
+function P.zoneAt(length, s) return math.clamp(math.floor(s / (length / 3)) + 1, 1, 3) end
+
+-- which zone each animal belongs to: the starters, then every other animal shared out in order.
+-- A new animal from Mason joins by itself.
+local zoneOf
+local function zones()
+	if zoneOf then return zoneOf end
+	zoneOf = {}
+	local start = {}
+	for _, id in ipairs(Config.Start.animals) do start[id] = true end
+	local BAA = game:GetService("ReplicatedStorage").BAA
+	local Animals = require(BAA.Animals)
+	local list, inPool = {}, {}
+	for _, l in pairs(Stats.pool()) do for _, id in ipairs(l) do inPool[id] = true end end
+	for _, an in ipairs(Animals.list) do if inPool[an.id] then table.insert(list, an.id); inPool[an.id] = nil end end
+	local rest = {}
+	for id in pairs(inPool) do table.insert(rest, id) end
+	table.sort(rest)
+	for _, id in ipairs(rest) do table.insert(list, id) end
+	local n = 0
+	for _, id in ipairs(list) do if not start[id] then n += 1 end end
+	local i = 0
+	for _, id in ipairs(list) do
+		if start[id] then zoneOf[id] = 0 else zoneOf[id] = Config.ZoneOverride[id] or math.floor(i / n * 3) + 1; i += 1 end
+	end
+	return zoneOf
+end
+function P.animalZone(id) return zones()[id] or 3 end
+function P.owns(data, id, slot)
+	return not Config.Features.Unlocks or P.animalZone(id) == 0 or data.parts[slot .. ":" .. id] == true
+end
+-- hand out up to n new parts from the zones reached, mostly from the newest one; returns their keys
+function P.gift(data, n, rng)
+	local got = {}
+	if not Config.Features.Unlocks then return got end
+	local first = Config.Start.firstGift
+	for _ = 1, n do
+		if data.runs == 2 and #got == 0 and not data.parts[first] then data.parts[first] = true; table.insert(got, first) continue end
+		local new, old = {}, {}
+		for slot, l in pairs(Stats.pool()) do
+			for _, id in ipairs(l) do
+				local z = P.animalZone(id)
+				if z > 0 and z <= data.zone and not data.parts[slot .. ":" .. id] then table.insert(z == data.zone and new or old, slot .. ":" .. id) end
+			end
+		end
+		local from = (#new > 0 and (#old == 0 or rng:NextNumber() < 0.7)) and new or old
+		if #from == 0 then break end
+		table.sort(from)
+		local key = from[rng:NextInteger(1, #from)]
+		data.parts[key] = true
+		table.insert(got, key)
+	end
+	return got
+end
+
+function P.coins(dist, zone)
+	local E = Config.Economy
+	return math.floor(dist * E.perStud * (1 + E.zoneBonus * (zone - 1)))
+end
+function P.cost(data)
+	local n = 0
+	for _, k in ipairs(P.Upgrades) do n += data.up[k] end
+	return math.floor(Config.Economy.firstCost * Config.Economy.costGrowth ^ n)
+end
+function P.buy(data, kind)
+	if not Config.Features.Upgrades then return false, "off" end
+	if not table.find(P.Upgrades, kind) then return false, "unknown" end
+	if data.up[kind] >= Config.Economy.maxLevel then return false, "Maxed out!" end
+	local c = P.cost(data)
+	if data.coins < c then return false, "Not enough coins" end
+	data.coins -= c
+	data.up[kind] += 1
+	return true
+end
+-- what the ride gets; plain = the daily hill, where upgrades are switched off
+function P.boost(data, plain)
+	local U, out = Config.Upgrade, {}
+	for _, k in ipairs(P.Upgrades) do
+		local lv = (Config.Features.Upgrades and not plain) and data.up[k] or 0
+		local base = Config.Features.Upgrades and U[k][1] or 1
+		if plain then base = 1 end
+		out[k] = base + U[k][2] * lv
+	end
+	out.hits = 0
+	if Config.Features.Upgrades and not plain then out.hits = U.hitsAtStart + math.floor(data.up.tough / U.levelsPerHit) end
+	return out
+end
+-- settle a finished, accepted run on the main hill
+function P.settle(data, dist, length, rng)
+	data.runs += 1
+	local z = P.zoneAt(length, dist)
+	local out = {zone = z, parts = {}, coins = 0, newZone = nil, isBest = dist > data.best}
+	if out.isBest then data.best = dist end
+	if Config.Features.Coins then out.coins = P.coins(dist, z) end
+	local n = dist >= Config.Economy.giftFrom and 1 or 0
+	if z > data.zone then
+		data.zone = z; out.newZone = z; n = 2
+		if Config.Features.Coins then out.coins += Config.Economy.newZone * z end
+	end
+	if data.runs == 1 then n = 0 end -- the first gift comes after the second run
+	if data.runs == 2 then n = math.max(n, 1) end
+	data.coins += out.coins
+	out.parts = P.gift(data, n, rng)
+	data.step = math.max(data.step, math.min(data.runs, 2))
+	return out
+end
+return P

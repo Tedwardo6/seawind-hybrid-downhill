@@ -22,10 +22,10 @@ local function hornClass(kind)
 end
 Stats.backClass, Stats.hornClass = backClass, hornClass
 
-function Stats.box(model, frame) -- size and centre of the visible parts, in frame
+function Stats.box(model, frame, all) -- size and centre of the visible parts, in frame
 	local lo, hi = V3(1, 1, 1) * math.huge, V3(1, 1, 1) * -math.huge
 	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("BasePart") and p.Transparency < 0.99 then
+		if p:IsA("BasePart") and (all or p.Transparency < 0.99) then
 			local cf, s = frame:ToObjectSpace(p.CFrame), p.Size
 			local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
 			local h = V3(math.abs(r.X) * s.X + math.abs(u.X) * s.Y + math.abs(l.X) * s.Z, math.abs(r.Y) * s.X + math.abs(u.Y) * s.Y + math.abs(l.Y) * s.Z, math.abs(r.Z) * s.X + math.abs(u.Z) * s.Y + math.abs(l.Z) * s.Z) / 2
@@ -40,7 +40,7 @@ local function mass(size, mul)
 	local v = size.X * size.Y * size.Z
 	return math.clamp(C.massScale * (v / C.massRef) ^ C.massPow, C.slotMassMin, C.slotMassMax) * (mul or 1)
 end
-local cache = {}
+local cache, cacheN = {}, 0
 function Stats.key(d)
 	local t = {}
 	for i, s in ipairs(Stats.Slots) do t[i] = d[s] or "-" end
@@ -56,7 +56,7 @@ function Stats.fromDesign(design)
 	local legBoxes = {}
 	for _, c in ipairs(m:GetChildren()) do
 		if c:IsA("Model") then
-			local size, at = Stats.box(c, frame)
+			local size, at = Stats.box(c, frame, c.Name == "BackAccSpread")
 			local n = c.Name
 			if size then
 				if n == "Body" then S.body = {size = size, at = at}
@@ -103,15 +103,19 @@ function Stats.fromDesign(design)
 	local w = S.back == "wings" and (S.spread or S.backAcc)
 	S.wing = w and math.min(w.size.X * w.size.Z, 60) or 0
 	S.radius = math.max(b.X, b.Y, b.Z) / 2
-	cache[key] = S
+	-- wind: how much front the animal shows for its weight
+	local front = b.X * b.Y * 0.8 + (S.head and S.head.size.X * S.head.size.Y * 0.3 or 0) + S.legLen * 0.8
+	S.windage = math.clamp((front / S.mass ^ 0.67 / C.frontRef) ^ 0.8, 0.7, 1.4)
+	if cacheN >= 400 then cache = {}; cacheN = 0 end
+	cache[key] = S; cacheN += 1
 	return S
 end
 -- Plain words for the editor
 function Stats.labels(S)
-	return {
+	return { -- (S.wing: open wing area)
 		Weight = S.mass < 12 and "Light" or S.mass < 24 and "Medium" or "Heavy",
 		Balance = S.tip < 2.6 and "Steady" or S.tip < 4.4 and "Wobbly" or "Tippy",
-		Glide = S.wing <= 0 and "None" or S.wing < 24 and "Some" or "Lots",
+		Glide = S.wing <= 0 and "None" or S.wing < 40 and "Some" or "Lots",
 	}
 end
 local cached

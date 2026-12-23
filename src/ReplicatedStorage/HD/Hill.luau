@@ -40,7 +40,7 @@ function Hill.build(path, parent, name)
 		if i == 0 then a -= dir * 0.5 end
 		local mid = (a + b) / 2
 		local st = (i < path.n / 3) and 1 or (i < path.n * 2 / 3) and 2 or 3
-		part(ground, "Slab", V3(H.width + hi - lo, H.thick, (b - a).Magnitude), CFrame.lookAt(mid, mid + dir) * CF((lo + hi) / 2, -H.thick / 2, 0), path.kick[i] and Color3.fromRGB(255, 150, 90) or COL[st][i % 2 + 1])
+		part(ground, "Slab", V3(H.width + hi - lo, H.thick, (b - a).Magnitude), CFrame.lookAt(mid, mid + dir) * CF((lo + hi) / 2, -H.thick / 2, 0), path.boost[i] and Color3.fromRGB(255, 150, 90) or path.kick[i] and Color3.fromRGB(235, 90, 90) or COL[st][i % 2 + 1])
 		i = j + 1
 	end
 	for i = 0, path.n - 1 do
@@ -62,7 +62,6 @@ function Hill.build(path, parent, name)
 		local q
 		if o.kind == "rock" then local d = 6 + o.k * 5; q = part(obs, "rock", V3(d, d, d), base * CF(0, d * 0.08, 0), Color3.fromRGB(150, 150, 158)); q.Shape = Enum.PartType.Ball
 		elseif o.kind == "bump" then q = part(obs, "bump", V3(H.rail * 2, 26, 26), base * CF(0, -11.4 + o.k * 0.8, 0), Color3.fromRGB(110, 170, 86)); q.Shape = Enum.PartType.Cylinder
-		elseif o.kind == "log" then q = part(obs, "log", V3(12 + o.k * 8, 10, 10), base * CF(0, -3.6, 0), Color3.fromRGB(140, 96, 62)); q.Shape = Enum.PartType.Cylinder
 		elseif o.kind == "ramp" then
 			local len, h = 38, 5 + o.k * 1.6
 			q = Instance.new("WedgePart"); q.Name = "ramp"; q.Anchored = true; q.Size = V3(24, h, len)
@@ -70,8 +69,38 @@ function Hill.build(path, parent, name)
 			q.Color = Color3.fromRGB(255, 150, 90); q.Material = Enum.Material.SmoothPlastic
 			q.CustomPhysicalProperties = PhysicalProperties.new(1, 0.3, 0.1, 0.01, 0.01); q.Parent = obs
 		elseif o.kind == "tree" then q = part(obs, "tree", V3(18, 3.6, 3.6), CF(base.Position + V3(0, 7, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(120, 82, 56)); q.Shape = Enum.PartType.Cylinder
-		else q = part(obs, "fence", V3(18, 4.6, 0.8), base * CF(0, 2.2, 0), Color3.fromRGB(240, 236, 224), "HDBreak") end
+		end
 		q:SetAttribute("Id", o.id)
+	end
+	-- the three-lane rows are only pictures: Ride decides who gets through
+	local gates = Instance.new("Folder"); gates.Name = "Gates"; gates.Parent = model
+	local PAINT = {fence = Color3.fromRGB(235, 80, 80), log = Color3.fromRGB(240, 170, 60), bramble = Color3.fromRGB(150, 90, 220)}
+	local function prop(id, name, size, cf, color, shape)
+		local q = part(gates, name, size, cf, color)
+		q.CanCollide, q.CanQuery, q.CanTouch = false, false, false
+		if shape then q.Shape = shape end
+		q:SetAttribute("Id", id)
+		return q
+	end
+	for _, g in ipairs(path.gates) do
+		local p, f = path:at(g.s)
+		local base = CFrame.lookAt(p, p + V3(0, f.Y, f.Z)) * CF(g.off, 0, 0)
+		local w = g.half * 2 - 1.5
+		if g.kind == "fence" then
+			for _, y in ipairs({1.4, 3.4}) do prop(g.id, "fence", V3(w, 1, 0.6), base * CF(0, y, 0), Color3.fromRGB(240, 236, 224)) end
+			for k = -1, 1 do prop(g.id, "fence", V3(1, 5, 1), base * CF(k * (w / 2 - 0.5), 2.3, 0), Color3.fromRGB(225, 215, 195)) end
+		elseif g.kind == "log" then
+			for k = 0, 1 do prop(g.id, "log", V3(w, 2.4, 2.4), base * CF(0, 1, -k * 6), Color3.fromRGB(140, 96, 62), Enum.PartType.Cylinder) end
+		else
+			for k = 0, 8 do
+				local d = 2.6 + (k % 3) * 0.5
+				prop(g.id, "bramble", V3(d, d, d), base * CF(-w / 2 + 1.4 + k * (w - 2.8) / 8, 0.8, (k % 2) * -3) * CFrame.Angles(k, k * 2, k * 0.7), k % 2 == 0 and Color3.fromRGB(92, 60, 130) or Color3.fromRGB(70, 120, 70))
+			end
+		end
+		for k = 1, 4 do -- painted chevrons leading in, so the lane reads from far away
+			local a, af = path:at(math.max(0, g.s - 14 - k * 22))
+			prop(g.id, "paint", V3(g.half * 1.1, 0.1, 5), CFrame.lookAt(a, a + V3(0, af.Y, af.Z)) * CF(g.off, 0.06, 0), PAINT[g.kind])
+		end
 	end
 	model:SetAttribute("Seed", path.seed)
 	model:SetAttribute("Ready", true)

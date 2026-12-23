@@ -44,9 +44,10 @@ function Ride.reset(st)
 	table.clear(st.popped)
 	st.phase, st.t, st.best, st.dist, st.off = "hold", 0, 0, 0, 0
 	st.pv, st.pa, st.pdt = Vector3.zero, Vector3.zero, 1 / 60
+	st.hp = Config.Ride.hits + (st.opts.hits or 0) + (st.S.back == "shell" and Config.Ride.shellHits or 0)
 	st.air, st.airTotal, st.spin, st.upTime, st.slow, st.popCd, st.hopCd, st.actCd = 0, 0, 0, 0, 0, 0, 0, 0
 	st.stamina = Config.Ride.stamina * (st.opts.stamina or 1)
-	st.ram, st.tuck, st.maxV, st.cause, st.pops, st.lastHeld, st.fence = 0, 0, 0, nil, 0, false, 1
+	st.ram, st.tuck, st.maxV, st.cause, st.pops, st.lastHeld, st.fence = 0, 0, 0, nil, 0, false, 1 -- (fence: next gate)
 	st.grounded = true; st.flip, st.wrigCd = 0, 0; st.markS, st.markT = 0, 0; st.hits = {}
 	setGroup(st, "HDHybrid")
 	Ride.hold(st)
@@ -71,6 +72,16 @@ function Ride.action(st)
 	if S.legLen > 0.9 and not P.legs then return "hop" end
 	return "tuck"
 end
+-- the three lanes: who gets through without doing anything, and which action clears what
+function Ride.passes(st, kind)
+	local S, P = st.S, st.popped
+	if kind == "fence" then return S.horn == true and not P.headAcc end
+	if kind == "log" then return S.legLen >= Config.Ride.legStep and not P.legs and st.root.CFrame.UpVector.Y > 0.3 end
+	return S.ball or (S.back == "shell" and not P.backAcc)
+end
+local CLEARS = {flap = {fence = true, log = true, bramble = true}, hop = {log = true, bramble = true}, ram = {fence = true, log = true, rock = true}, tuck = {bramble = true}}
+Ride.CLEARS = CLEARS
+local GATE_H = {fence = 8, log = 2, bramble = 2.4}
 local POP_ORDER = {
 	obstacle = {"headAcc", "head", "legs", "backAcc", "tail"},
 	landing = {"legs", "tail", "backAcc", "headAcc", "head"},
@@ -87,16 +98,26 @@ function Ride.pop(st, why)
 	return nil
 end
 local LINES = {
+	bramble = "Ouch! Brambles!",
 	rock = "Rock 1, you 0!", ramp = "Stuck on a ramp!", tree = "Hugged a tree!", log = "Tripped on a log!", fence = "Fence won!", bump = "Took off, landed badly!",
 	landing = "Hard landing!", legs = "Legs too long!", head = "Head too heavy!", tumble = "Too tippy!",
 	gap = "Mind the gap!", edge = "Fell off the hill!", stopped = "Ran out of steam!", time = "Time's up!", finish = "You made it!",
 }
 Ride.LINES = LINES
-local BLAME = {legs = "legs", landing = "legs", log = "legs", gap = "backAcc", head = "head", tumble = "body", stopped = "body", rock = "headAcc", ramp = "legs", tree = "tail", fence = "headAcc", bump = "legs", edge = "tail"}
+local BLAME = {bramble = "backAcc", legs = "legs", landing = "legs", log = "legs", gap = "backAcc", head = "head", tumble = "body", stopped = "body", rock = "headAcc", ramp = "legs", tree = "tail", fence = "headAcc", bump = "legs", edge = "tail"}
 Ride.BLAME = BLAME
 local function finish(st, cause, ev)
 	st.phase = "done"; st.cause = cause
 	table.insert(ev, {type = "end", cause = cause, dist = st.best, time = st.t})
+end
+-- one hit: lose a part, and after the last one the ride is over. Returns true when it ended.
+local function hurt(st, cause, why, ev, hard)
+	st.hp -= 1
+	st.popCd = Config.Ride.popCooldown
+	local slot = Ride.pop(st, why)
+	if slot then table.insert(ev, {type = "pop", slot = slot, cause = cause}) end
+	if st.hp <= 0 or hard then finish(st, cause, ev) return true end
+	return false
 end
 local function hitWhat(st, pos)
 	for _, p in ipairs(workspace:GetPartBoundsInRadius(pos, st.S.radius + 3.5, overlap)) do return p.Name end
@@ -135,27 +156,29 @@ function Ride.step(st, input, dt)
 
 	-- crash: velocity change that gravity and our own forces don't explain
 	local jolt = (vel - (st.pv + (st.pa - V3(0, g, 0)) * st.pdt)).Magnitude
-	local tough = (st.opts.tough or 1) * ((S.back == "shell" and not P.backAcc) and R.shellTough or 1) * (st.tuck > 0 and 1.25 or 1)
-	if upY > 0.75 and S.legLen > 0.4 and not P.legs and wasAir > 0.12 then tough *= R.feetFirst end -- legs soak up a landing
-	local what = jolt > R.popAt * tough and st.popCd <= 0 and hitWhat(st, pos) or nil
-	if what == "log" and upY > 0.6 and S.legLen > 0.9 and not P.legs then tough *= R.logStep end -- legs step over logs
-	if jolt > R.popAt * tough and st.popCd <= 0 then
-		if what == "fence" and st.group == "HDRam" or what == "ramp" then what = nil end
-		local cause = what
-		if not cause then
-			local i = select(5, st.path:project(pos))
-			if st.path.gap[i] or st.path.gap[i - 1] then cause = "gap"
-			elseif wasAir > 0.3 or hitWhat(st, pos) == "ramp" then cause = "landing"
-			elseif S.legLen > 1.8 and S.tip > 3 and not P.legs then cause = "legs"
-			elseif S.nose > 0.8 and not P.head then cause = "head"
-			else cause = "tumble" end
+	local onFeet = upY > 0.6 and wasAir > 0.05
+	local soft = 1
+	if not P.legs then soft += R.legSoak * math.min(S.legLen, 2) end -- legs and open wings soften a landing
+	if S.wing > 0 and not P.backAcc then soft *= R.wingSoak end
+	local limit = (onFeet and R.landAt * soft or R.popAt) * (st.tuck > 0 and 1.3 or 1) * (st.opts.tough or 1)
+	if jolt > R.popAt * (st.opts.tough or 1) and st.popCd <= 0 then
+		local what = hitWhat(st, pos)
+		if what == "ramp" then what = nil end
+		if what == "rock" and st.ram > 0 then st.popCd = 0.3; table.insert(ev, {type = "gate", kind = "rock", by = "action"}) end
+		if st.popCd <= 0 and (what == "rock" or what == "tree" or jolt > limit) then
+			local cause = what
+			if not cause then
+				local i = select(5, st.path:project(pos))
+				if st.path.gap[i] or st.path.gap[i - 1] then cause = "gap"
+				elseif onFeet or wasAir > 0.3 then cause = "landing"
+				elseif S.legLen > 1.8 and S.tip > 3 and not P.legs then cause = "legs"
+				elseif S.nose > 0.8 and not P.head then cause = "head"
+				else cause = "tumble" end
+			end
+			table.insert(st.hits, ("%d:%s:%d:%d"):format(s, cause, jolt, upY * 100))
+			table.insert(ev, {type = "hit", jolt = jolt, cause = cause})
+			if hurt(st, cause, what and "obstacle" or cause == "landing" and "landing" or "tumble", ev, jolt > R.endAt) then return ev end
 		end
-		st.popCd = R.popCooldown
-		table.insert(st.hits, ("%d:%s:%d:%d"):format(s, cause, jolt, upY * 100))
-		table.insert(ev, {type = "hit", jolt = jolt, cause = cause})
-		local slot = Ride.pop(st, what and "obstacle" or cause == "landing" and "landing" or "tumble")
-		if slot then table.insert(ev, {type = "pop", slot = slot, cause = cause}) end
-		if (jolt > R.endAt * tough and cause ~= "tumble") or not slot or st.pops > R.maxPops then finish(st, cause, ev) return ev end
 	end
 
 	-- the other ways a run ends
@@ -201,24 +224,22 @@ function Ride.step(st, input, dt)
 		table.insert(ev, {type = "wriggle"})
 	end
 
-	-- breakable fences
-	local horn = S.horn and not P.headAcc
-	local breaks = horn or st.ram > 0 or speed > R.breakSpeed -- horns and ram pass almost free, anyone else pays
-	setGroup(st, breaks and "HDRam" or "HDHybrid")
-	local fences = st.path.fences
-	while fences[st.fence] and fences[st.fence].s < s - 1 do
-		local o = fences[st.fence]
-		if breaks and math.abs(off - o.off) < o.half + 1 and pos.Y - ground < 6 then
-			local free = horn or st.ram > 0
-			lift -= vel * (free and R.hornCost or R.breakCost)
-			table.insert(ev, {type = "smash", id = o.id})
-			if not free then
-				local slot = Ride.pop(st, "obstacle")
-				if slot then table.insert(ev, {type = "pop", slot = slot, cause = "fence"}) end
-				if not slot or st.pops > R.maxPops then finish(st, "fence", ev) return ev end
+	-- the three-lane rows
+	local gates = st.path.gates
+	while gates[st.fence] and gates[st.fence].s < s - 1 do
+		local o = gates[st.fence]
+		st.fence += 1
+		if math.abs(off - o.off) <= o.half then
+			local over = pos.Y - ground - S.stand > GATE_H[o.kind]
+			local free = Ride.passes(st, o.kind)
+			local by = over and "over" or free and "part" or (st.ram > 0 and CLEARS.ram[o.kind] or st.tuck > 0 and CLEARS.tuck[o.kind]) and "action" or nil
+			table.insert(ev, {type = "gate", id = o.id, kind = o.kind, by = by})
+			if not by then
+				lift -= vel * R.missCost
+				table.insert(st.hits, ("%d:%s:0:%d"):format(s, o.kind, upY * 100))
+				if hurt(st, o.kind, "obstacle", ev) then return ev end
 			end
 		end
-		st.fence += 1
 	end
 
 	-- steady forces
@@ -227,15 +248,15 @@ function Ride.step(st, input, dt)
 	local flat = V3(fwd.X, 0, fwd.Z).Unit
 	local right = V3(-flat.Z, 0, flat.X)
 	local heavy = (R.massRef / M)
-	acc -= vel * speed * R.drag * heavy ^ 0.3 * (st.tuck > 0 and R.tuckDrag or 1)
+	acc -= vel * speed * R.drag * S.windage * (st.tuck > 0 and R.tuckDrag or 1)
 	local grip = (S.back == "spikes" and not P.backAcc) and R.spikeGrip or 1
 	local steerA = R.steer * math.clamp(heavy ^ 0.25, 0.7, 1.25) * grip * (speed > R.steerFade and R.steerFade / speed or 1) * (st.grounded and 1 or R.airSteer)
 	acc += right * math.clamp(input.steer or 0, -1, 1) * steerA
 	if st.grounded then acc -= right * vel:Dot(right) * R.sideDrag * grip end
 	if st.ram > 0 then acc += fwd * R.ramAccel end
-	if st.grounded and vf < R.boostTo and st.path.kick[select(5, st.path:project(pos))] then acc += fwd * R.boostAccel end -- orange boost strip before a gap
+	if st.grounded and vf < R.boostTo and st.path.boost[select(5, st.path:project(pos))] then acc += fwd * R.boostAccel end -- orange boost strip before a gap
 	if S.wing > 0 and not P.backAcc and upY > 0.2 and vf > 0 then
-		local L = math.min(R.lift * S.wing / 24 * vf * vf * (heavy ^ 0.5) * upY, R.liftCap * g)
+		local L = math.min(R.lift * S.wing / 40 * vf * vf * (heavy ^ 0.5) * upY, R.liftCap * g)
 		if st.grounded then L *= 0.5 end
 		acc += V3(0, L, 0) - vel.Unit * L * R.liftDrag
 	end
@@ -250,8 +271,9 @@ function Ride.step(st, input, dt)
 	local tq = Vector3.zero
 	if not rolling then
 		local nUp = (UP + flat * 0.32).Unit -- the hill's own up
-		local k = R.upright * (0.55 + 0.6 * tail) * (st.grounded and 1 or 0.6)
+		local k = R.upright * (0.45 + 0.8 * tail) * math.clamp(3.5 / S.tip, 0.5, 1.4) * (st.grounded and 1 or 0.6)
 		tq += cf.UpVector:Cross(nUp) * k
+		if not P.head and not st.grounded and S.nose > R.noseFrom then tq -= right * math.min(S.nose - R.noseFrom, 1) * R.noseDive end -- a big head pulls the front down
 		if speed > 10 then tq += UP * cf.LookVector:Cross(vel.Unit).Y * R.yawAlign end
 		tq -= w * (R.uprightDamp + R.tailDamp * tail)
 	else
@@ -270,10 +292,54 @@ function Ride.bot(st)
 	return math.clamp(-st.off * 0.07 - st.root.AssemblyLinearVelocity:Dot(right) * 0.06, -1, 1)
 end
 -- a driver closer to a person: sees about a second ahead and steers round what would hurt
+-- the lane this animal is best suited to at the next row, if it is close enough to see
+local function nextChoice(st, look)
+	for _, c in ipairs(st.path.choices) do
+		local d = c.s - st.dist
+		if d > look then return nil end
+		if d > 0 then return c, d end
+	end
+	return nil
+end
+local function laneFor(st, c)
+	local best, bestD
+	local act = st.opts.control ~= "A" and CLEARS[Ride.action(st)] or {}
+	for kind, off in pairs(c.lanes) do
+		local d = math.abs(off - st.off) + (Ride.passes(st, kind) and 0 or act[kind] and 60 or 200)
+		if not bestD or d < bestD then best, bestD = off, d end
+	end
+	return best
+end
+-- should the action button go down now? Used by test drivers only.
+function Ride.press(st)
+	if st.opts.control == "A" or st.stamina < 1 or st.actCd > 0 then return false end
+	local a = Ride.action(st)
+	local v = st.root.AssemblyLinearVelocity
+	local ahead = math.max(v.Magnitude, 30)
+	local g = st.path.gates[st.fence]
+	while g and g.s < st.dist do g = nil end
+	for i = st.fence, math.min(st.fence + 2, #st.path.gates) do
+		local o = st.path.gates[i]
+		local d = o.s - st.dist
+		if d > 0 and d < ahead * 0.24 and math.abs(o.off - st.off) <= o.half and not Ride.passes(st, o.kind) and CLEARS[a][o.kind] then return true end
+	end
+	local i = select(5, st.path:project(st.root.Position))
+	if a == "flap" and st.path.gap[i] and v.Y < -10 then return true end
+	if a == "hop" or a == "flap" then
+		for _, o in ipairs(st.path.obstacles) do
+			local d = o.s - st.dist
+			if d > ahead * 0.3 then break end
+			if d > ahead * 0.1 and o.kind == "rock" and math.abs(o.off - st.off) < o.half + 3 then return true end
+		end
+	end
+	return false
+end
 function Ride.player(st)
 	local tgt = 0
+	local choice = nextChoice(st, math.clamp(st.root.AssemblyLinearVelocity.Magnitude * 1.6, 60, 170))
 	local look = math.clamp(st.root.AssemblyLinearVelocity.Magnitude * 1.1, 40, 130)
-	for _, o in ipairs(st.path.obstacles) do
+	if choice then tgt = laneFor(st, choice) end
+	for _, o in ipairs(choice and {} or st.path.obstacles) do
 		local d = o.s - st.dist
 		if d > look then break end
 		if d > 4 and o.kind ~= "ramp" and o.kind ~= "bump" and math.abs(o.off - st.off) < o.half + 6 then
