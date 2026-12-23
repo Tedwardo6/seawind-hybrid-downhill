@@ -1,5 +1,7 @@
 # Ride review, round two, 2026-12-23
 
+**Followed by [round three](ride-review-3.md).** The pacing table below used an older ride and an older script.
+
 Reviewed `physics/toy` at commit `a2e8c33`: the code by reading it, the 300-ride table by recalculating it. **Nothing was run in Studio for this review.** "Likely" marks what the code or data suggests but only Studio can prove.
 
 **Verdict: start zones and unlocks now. Build coins and upgrades too, but leave prices open until the upgrades are measured.** The ride is steady: 300 rides, none exploded, middle ride 2,222 studs in 21 seconds. The first-round fixes to the button, wings, gate lanes and distance checks are in the code.

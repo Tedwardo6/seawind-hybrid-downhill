@@ -1,94 +1,107 @@
-"""Pacing model for Hybrid Downhill's first three zones. An estimate, not player data.
+"""How long the three-zone hill lasts. An estimate, not player data.
 
-Usage: python3 tools/pacing_sim.py [--growth 1.3] [--per-hit 3] [--first 60]
+Usage: python3 tools/pacing_sim.py ride-benchmark.csv [--forest 2] [--farm 1] [--good]
 
-MEASURED (ride benchmark a2e8c33, 300 rides, simulated clumsy driver):
-  a ride goes about 740 studs for each hit it can take (730, 1462, 2221),
-  speed is 101 studs/s, log spread is 0.50 when a ride ends on the 2nd hit.
-GUESSED: practice, and what a Launch or Stamina level is worth.
+Replays the MEASURED hits per stud of the ride benchmark, stretch by stretch, instead of drawing a distance from a curve.
+GUESSED: practice, how much animals differ, how often a hit heals (both fitted to the measured spread), and what players buy.
+--forest / --farm: how many times more hits that stretch has. --good: keeps the better animal and buys Toughness first.
 """
 import argparse
+import csv
 import math
 import random
-import statistics as st
 
-HILL = 7000
-ZONES = [("Farm", HILL / 3), ("Forest", 2 * HILL / 3), ("End of hill", HILL)]
-STUDS_PER_HIT = 740      # measured
-SPREAD = 0.50            # measured
-SPEED = 101              # measured
-START_HITS = 2           # 3 minus one while upgrades are on
-PRACTICE = 0.35          # guess: distance gained with experience
-LAUNCH_LEVEL = 0.005     # guess: speed settles near 101 whatever the launch
-STAMINA_LEVEL = 0.01     # guess
-TOUGH_LEVEL = 0.01       # guess: 2% higher hit limit
-MAX_LEVEL = 20
-
-COIN_PER_STUD = 0.03
-ZONE_COIN_BONUS = 0.20
-FIRST_ZONE_BONUS = 100
-
-RELAUNCH = 6             # seconds
-EDIT = 35                # seconds, every third run
-EDIT_EVERY = 3
+HILL, STRETCH, STEP = 7210, 200, 20
+SPEED = 100              # measured, studs a second
+FATAL = 25 / 1102        # measured: hits that end a ride at once
+HEAL = 0.0003            # fitted, per stud while a hit is missing
+ANIMALS = 6              # fitted: lower means animals differ more
+PRACTICE = 0.35          # guess
+START_HITS, PER_HIT, MAX_LEVEL = 2, 3, 20
+RELAUNCH, EDIT, EDIT_EVERY = 6, 35, 3  # seconds, seconds, runs
 
 
-def play(rng, a):
-    t = runs = 0
-    coins = 0.0
-    level = {"tough": 0, "launch": 0, "stamina": 0}
+def load(path):
+    n = HILL // STRETCH + 1
+    hits, seen, dists = [0] * n, [0.0] * n, []
+    for r in csv.reader(open(path)):
+        if r[0] == "id":
+            continue
+        d = float(r[3])
+        dists.append(d)
+        for i in range(n):
+            seen[i] += max(0, min(d, (i + 1) * STRETCH) - i * STRETCH)
+        for h in filter(None, r[17].split(";")):
+            hits[min(int(float(h.split(":")[0]) // STRETCH), n - 1)] += 1
+    far = 2 * HILL // 3 // STRETCH  # few rides get this far, so the last stretch uses one average
+    rate = sum(hits[far:]) / sum(seen[far:])
+    return [hits[i] / seen[i] if i < far else rate for i in range(n)], sorted(dists)
+
+
+def ride(rng, rate, hp, risk, a, shield=0, repair=0):
+    full, s, clean = hp, 0, 0
+    while s < HILL:
+        p = rate[s // STRETCH] * risk * STEP * (a.forest if s > HILL * 2 / 3 else a.farm if s > HILL / 3 else 1)
+        if rng.random() < p:
+            clean = s
+            if s >= shield:
+                hp -= 1
+                if hp <= 0 or rng.random() < FATAL:
+                    return s
+        if hp < full and (rng.random() < HEAL * STEP or (repair and s - clean >= repair)):
+            hp, clean = hp + 1, s
+        s += STEP
+    return HILL
+
+
+def play(rng, rate, a):
+    t, runs, coins = 0, 0, 0
+    level, got = {"tough": 0, "launch": 0, "repair": 0}, {}
     talent = rng.lognormvariate(0, 0.15)
-    reached, first, extra_hit = {}, None, None
-    while t < a.minutes * 60 and len(reached) < len(ZONES):
-        hits = START_HITS + level["tough"] // a.per_hit
-        median = (STUDS_PER_HIT * hits * talent * (1 + PRACTICE * (1 - math.exp(-runs / 40)))
-                  * (1 + LAUNCH_LEVEL * level["launch"]) * (1 + STAMINA_LEVEL * level["stamina"])
-                  * (1 + TOUGH_LEVEL * level["tough"]))
-        d = min(rng.lognormvariate(math.log(median), SPREAD), HILL)
-        t += d / SPEED + RELAUNCH + (EDIT if runs % EDIT_EVERY == 0 else 0)
+    animal = 1
+    while t < a.minutes * 60 and len(got) < 3:
+        edit = runs % EDIT_EVERY == 0
+        if edit:
+            new = rng.gammavariate(ANIMALS, 1 / ANIMALS)
+            animal = min(new, animal) if a.good and rng.random() < 0.7 else new
+        skill = talent * (1 + PRACTICE * (1 - math.exp(-runs / 40)))
+        d = ride(rng, rate, START_HITS + level["tough"] // PER_HIT, animal / skill, a, 45 * level["launch"],
+                 1500 - 45 * (level["repair"] - 1) if level["repair"] else 0)
+        t += d / SPEED + RELAUNCH + (EDIT if edit else 0)
         runs += 1
-        zone = sum(d >= z for _, z in ZONES[:2])
-        coins += d * COIN_PER_STUD * (1 + ZONE_COIN_BONUS * zone)
-        for i, (name, at) in enumerate(ZONES):
-            if d >= at and name not in reached:
-                reached[name] = t / 60
-                if i < 2:
-                    coins += FIRST_ZONE_BONUS * (i + 2)
-        while True:
-            open_ = [k for k in level if level[k] < MAX_LEVEL]
-            cost = a.first * a.growth ** sum(level.values())
-            if not open_ or coins < cost:
-                break
-            coins -= cost
-            level[min(open_, key=lambda k: level[k])] += 1
-            first = first or t / 60
-            if level["tough"] == a.per_hit and not extra_hit:
-                extra_hit = t / 60
-    return reached, first, extra_hit
+        coins += d * 0.03 * (1 + 0.2 * min(2, d * 3 // HILL))
+        for i, name in enumerate(("Farm", "Forest", "End of hill")):
+            if d >= HILL * (i + 1) / 3 and name not in got:
+                got[name] = t / 60
+                coins += 100 * (i + 2) if i < 2 else 0
+        while min(level.values()) < MAX_LEVEL and coins >= 60 * 1.3 ** sum(level.values()):
+            coins -= 60 * 1.3 ** sum(level.values())
+            level["tough" if a.good and level["tough"] < MAX_LEVEL else min(level, key=level.get)] += 1
+    return got
+
+
+def pct(v):
+    v = sorted(v)
+    return [v[int(len(v) * q)] for q in (.1, .5, .9)]
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--players", type=int, default=400)
+    ap.add_argument("csv")
+    ap.add_argument("--farm", type=float, default=1)
+    ap.add_argument("--forest", type=float, default=1)
+    ap.add_argument("--good", action="store_true")
+    ap.add_argument("--players", type=int, default=1000)
     ap.add_argument("--minutes", type=int, default=600)
-    ap.add_argument("--growth", type=float, default=1.30)
-    ap.add_argument("--per-hit", type=int, default=3)
-    ap.add_argument("--first", type=float, default=60)
     a = ap.parse_args()
-    rng = random.Random(1)
-    out = [play(rng, a) for _ in range(a.players)]
-    inf = math.inf
-
-    def show(name, v):
-        v = sorted(x if x else inf for x in v)
-        n = len(v)
-        print("%-16s fast10%% %5.0f  median %5.0f  slow10%% %5.0f min" %
-              (name, v[n // 10], v[n // 2], v[9 * n // 10]))
-
-    show("First upgrade", [o[1] for o in out])
-    show("First extra hit", [o[2] for o in out])
-    for name, _ in ZONES:
-        show(name, [o[0].get(name) for o in out])
+    rate, dists = load(a.csv)
+    rng = random.Random(5)
+    plain = argparse.Namespace(farm=1, forest=1)
+    sim = [ride(rng, rate, 3, rng.gammavariate(ANIMALS, 1 / ANIMALS), plain) for _ in range(4000)]
+    print("check, distance 10/50/90%%: benchmark %s, model %s" % ([int(x) for x in pct(dists)], pct(sim)))
+    out = [play(rng, rate, a) for _ in range(a.players)]
+    for name in ("Farm", "Forest", "End of hill"):
+        print("%-12s fast10%% %4.0f  median %4.0f  slow10%% %4.0f min" % (name, *pct([o.get(name, math.inf) for o in out])))
 
 
 if __name__ == "__main__":

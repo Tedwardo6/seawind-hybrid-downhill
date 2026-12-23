@@ -53,6 +53,7 @@ No text walls. Each hint is one short line and closes itself when the player doe
 
 - First playable: Backyard, Farm, Forest, each a third of the 7,000-stud hill (about 2,330). That is 1.6 times the middle ride of a new player with two hits. Later zones are added one at a time.
 - **Each zone changes the ground, so different animals do well in it.** Backyard: grass and toys. Farm: bumps and fences that horns break. Forest: logs and gaps that long legs or wings clear. This is what makes a new part worth trying when no part is simply stronger.
+- **Forest must be the hardest stretch**, about 3 to 4 hits per 1,000 studs. It measured 1.8, below Farm's 2.0.
 - Touching a zone for the first time unlocks its 8 animals, two parts straight away and one more on each later run that reaches it. The unlock shows after the run, never during it.
 - **Pass:** rerun the benchmark by zone. The best 10% of designs in one zone should share less than half their members with the best 10% in the next.
 
@@ -60,11 +61,11 @@ No text walls. Each hint is one short line and closes itself when the player doe
 
 **Why upgrades are needed.** If no part is stronger than another, a player's distance stops growing. An earlier ten-zone version of our pacing model, using a guessed ride, had about 4 in 10 players never reaching the sixth zone in 20 hours without them.
 
-- Three upgrades that belong to the player and work with **every** hybrid: **Launch power**, **Toughness** (survives more hits), **Stamina** (more use of the action button). Twenty levels each. Because they aren't tied to a hybrid, redesigning never costs progress.
+- Three upgrades that belong to the player and work with **every** hybrid: **Launch power**, **Toughness** (survives more hits), **Repair** (clean riding regrows a part; it replaced Stamina, which added nothing). Twenty levels each. Because they aren't tied to a hybrid, redesigning never costs progress.
 - Coins: 0.03 per stud, plus 20% for each zone reached in that run. First visit to a zone pays 100 times its number.
 - Every 3 levels of Toughness add one hit. Hits decide distance, so this is the upgrade that matters most.
 - Before setting prices, run the bench at levels 0, 10 and 20 of each upgrade. Change or cut any that adds under 10% distance at level 20. Launch power is the likely one.
 - First upgrade costs 60. Each level bought, of any kind, raises the price by 30%.
 - A failed run still pays for the distance covered.
-- [Model](../tools/pacing_sim.py) result with these values, half of players reach: Farm in 3 minutes, the first extra hit in 9, Forest in 13 and the end of the hill in 26. The ride numbers are measured. Practice and the worth of Launch and Stamina are guesses. See [the second review](../research/ride-review-2.md).
+- [Model](../tools/pacing_sim.py) result for the third version, half of players reach: Farm in 2 minutes, Forest in 9 and the end of the hill in 13. Doubling the hits in Forest makes that 20. See [the third review](../research/ride-review-3.md).
 - **Pass:** a bot playing the real economy lands within 30% of the model at Farm, Forest and the end of Forest. No coins from a rejected run. Coins never go below zero under 100 quick purchase requests.

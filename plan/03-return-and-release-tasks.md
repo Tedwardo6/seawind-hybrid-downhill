@@ -16,7 +16,7 @@ LAB only. Numbers are starting values in `Config`.
 - Pick obstacles and their order from the UTC date, so every server builds the same hill. **Scramble the date before using it as a random seed:** `Random.new((day * 2654435761 + 97) % 2147483647)`. Plain date seeds have given two days the same result before.
 - Build it from tested pieces only. Never place pieces freely at random.
 - **Part of the day:** everyone may use one part from a zone they haven't reached, today only. It gives them a new thing to build around.
-- **Launch power, toughness and stamina are switched off on the daily hill.** The board then compares designs and driving, not hours played.
+- **Launch power, toughness and repair are switched off on the daily hill.** The board then compares designs and driving, not hours played.
 - Leaderboard: one ordered data store per day, written only when a player beats their own best, read once a minute per server.
 - **Pass:** 14 days in a row give 14 different hills, two servers build the same one, and the bot can get past the first 300 studs on all 14. Midnight during a run counts the run for the day it started.
 
@@ -40,7 +40,7 @@ LAB only. Numbers are starting values in `Config`.
 
 Events are sent only by the server and only appear from a published game. Names must not contain commas or quotes, or they vanish without an error.
 
-**First-session funnel:** 1 Joined, 2 Controls ready, 3 First launch, 4 First crash, 5 Second launch, 6 Editor opened, 7 Part changed, 8 Launch after change, 9 Farm reached, 10 First upgrade.
+**First-session funnel:** 1 Joined, 2 Controls ready, 3 First launch, 4 First crash, 5 Second launch, 6 Editor opened, 7 Part changed, 8 Launch after change. Farm reached and First upgrade are ordinary events, because logging a later step marks every earlier one as done.
 
 | Question | Event |
 |---|---|

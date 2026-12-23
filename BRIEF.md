@@ -1,6 +1,6 @@
 # Brief for Ted: Hybrid Downhill
 
-**Draft, 2026-12-23.** The ride works and has been through two rounds of fixes and review. Nothing here is approved.
+**Draft, 2026-12-23.** The whole loop plays in LAB and has been reviewed three times. Nothing here is approved.
 
 ## What the research changed
 
@@ -17,17 +17,19 @@ Build, launch, crash, read one line about why, then go again or change one part.
 - **Day 7:** new zones, more animals, friends' flags to pass.
 - **Money:** 3 free slots, two more for coins, three more for 75 Robux. First purchase is a 49 Robux trail set. Nothing random is sold.
 
-## Ride results, second version
+## Results, third version
 
 | Check | Result |
 |---|---|
 | Random hybrids tested | 300, with a simulated clumsy driver |
 | Exploded or flew forever | none |
-| Middle ride | 2,222 studs, 21 seconds |
-| Does the animal matter? | **Partly.** Legs, head and wings clearly change the ride. Horns, shell and tail aren't proven yet |
-| Controls A or B | needs you, on a phone |
+| Middle ride | 2,591 studs, 24 seconds |
+| Does the right animal win? | Yes, 66 to 74% of rides against one that doesn't fit the gate |
+| Time to reach the end of the hill | about 13 minutes, estimated. A harder Forest should make it about 20 |
+| Plan tasks | 5 passed, 13 partly done, 1 not done |
+| Real person, real phone, real saves | not tested |
 
-[Full review and remaining fixes](research/ride-review-2.md).
+[Full review and remaining fixes](research/ride-review-3.md).
 
 ## The strongest reason not to build this
 
