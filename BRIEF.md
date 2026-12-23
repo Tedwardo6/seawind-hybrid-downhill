@@ -1,0 +1,39 @@
+# Brief for Ted: Hybrid Downhill
+
+**Draft, 2026-12-23. The ride results are missing until the benchmark has run.** Nothing here is approved.
+
+## What the research changed
+
+1. **Crash Down a Hill is now the game to beat.** It was made on 25 November and trackers have it between 28.8K and 49.5K at its peak. It already does "go down, crash, earn, go farther". Our difference has to be the animal you build.
+2. **Going farther needs permanent upgrades.** If no part is stronger than another, distance stops growing. In our rough model, half of players never get past the third zone. Hence three upgrades that work with every hybrid.
+3. **Building games held players longer.** Two build-and-test games average 18.6 and 21.3 minutes. Two crash games average 12.6 and 15.1.
+4. **Each zone needs its own ground**, so a new animal is worth trying without being stronger.
+
+## The loop
+
+Build, launch, crash, read one line about why, then go again or change one part. A hybrid is never lost.
+
+- **Day 2:** a new daily hill with one borrowed part. Upgrades don't count there.
+- **Day 7:** new zones, more animals, friends' flags to pass.
+- **Money:** 3 free slots, two more for coins, three more for 75 Robux. First purchase is a 49 Robux trail set. Nothing random is sold.
+
+## Ride results
+
+| Check | Result |
+|---|---|
+| Random hybrids tested | not run yet |
+| Exploded, stuck or flew forever | not run yet |
+| One part always wins? | not run yet |
+| Controls A or B | needs you, on a phone |
+
+## The strongest reason not to build this
+
+A close rival is about a month old and growing, and this kind of game fades quickly. Build a Car to Go Far lost more than half its weekly peak within a month. If building the animal doesn't make people redesign on their own, we are a late copy. The five-person test answers that cheaply.
+
+## Five questions
+
+1. **Is the ride fun?** Play with coins and unlocks off. *My recommendation: if you don't relaunch at least five times without thinking about it, fix the ride before anything else.*
+2. **Add the three permanent upgrades?** *Yes. Without them the hill can't be the progression.*
+3. **Should hybrids bump into each other?** *No. They pass through, so nobody can ruin a run.*
+4. **Does your avatar ride on the hybrid?** *Not at first. Try it after the ride is stable, since it could be very funny but risks breaking the physics.*
+5. **Are these prices right: 75 for slots, 49 for trails, 39 for Party Launch?** *Yes as a start, switched off until you approve.*
